@@ -16,8 +16,8 @@ public sealed record PokedexProjection(string Status, string? Reason, List<Poked
     {
         if (!save.HasPokeDex)
             return new("unavailable", "This Save File format has no Pokedex.", [], []);
-        if (save is not (SAV1 or SAV2 or SAV3 or SAV4 or SAV5 or SAV6XY or SAV6AO or SAV7SM or SAV7USUM))
-            return new("unavailable", "Pokedex editing currently supports Generations 1 through 7 handheld Save Files.", [], []);
+        if (save is not (SAV1 or SAV2 or SAV3 or SAV4 or SAV5 or SAV6XY or SAV6AO or SAV7SM or SAV7USUM or SAV8BS))
+            return new("unavailable", "Pokedex editing currently supports Generations 1 through 7 handheld Save Files and Brilliant Diamond and Shining Pearl.", [], []);
         List<string[]> flagSets = [];
         Dictionary<string, int> flagSetIds = [];
         var species = Enumerable.Range(1, save.MaxSpeciesID).Select(id =>
@@ -89,6 +89,8 @@ public sealed record PokedexProjection(string Status, string? Reason, List<Poked
                 fields.Add(new($"obtained-count-{id}", "Times obtained", ao.Zukan.GetCountObtained(id), 0, ushort.MaxValue, id));
             }
         }
+        if (save is SAV8BS bdsp)
+            fields.AddRange(BrilliantDiamondShiningPearlPokedex.Fields(bdsp));
         return new("available", null, species, fields, flagSets.Count == 0 ? null : flagSets);
     }
 }
@@ -174,6 +176,7 @@ public static partial class PkhexEngineExports
             case (SAV6, "national-mode"): PokedexFlags.Dex6(save)!.IsNationalDexMode = value != 0; break;
             case (SAV6, "opens-on"): PokedexFlags.Dex6(save)!.InitialSpecies = (ushort)value; break;
             case (SAV6, "spinda-pid"): PokedexFlags.Dex6(save)!.Spinda = (uint)value; break;
+            case (SAV8BS bdsp, _): BrilliantDiamondShiningPearlPokedex.SetField(bdsp, field, value); break;
         }
         return SlotMutationResult.Success(value != field.Value);
     }
