@@ -75,7 +75,7 @@ public static partial class PkhexEngineExports
                     pokemon.Form,
                     formName,
                     pokemon.IsShiny,
-                    legality ? new LegalityAnalysis(pokemon, slotType).Valid : null,
+                    legality ? IsLegal(pokemon, slotType) : null,
                     Available("nature") ? SlotDetailProjection.Nature(pokemon) : null,
                     Available("ability") ? SlotDetailProjection.Ability(pokemon) : null,
                     Available("heldItem") ? SlotDetailProjection.HeldItem(pokemon) : null,
@@ -130,11 +130,13 @@ public static partial class PkhexEngineExports
         }
 
         if (save is SAV3Unbound)
-        {
             unavailable.Add(new("originGame", "Pokémon Unbound does not record a PKHeX origin game."));
-            unavailable.Add(new("legality", UnboundLegalityMessage));
-        }
 
         return unavailable;
     }
+
+    private static bool IsLegal(PKM pokemon, StorageSlotType slotType) =>
+        pokemon is PK3Unbound unbound
+            ? UnboundLegality.Check(unbound, slotType).Count == 0
+            : new LegalityAnalysis(pokemon, slotType).Valid;
 }
