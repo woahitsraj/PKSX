@@ -4,9 +4,9 @@ using PKHeX.Core;
 
 namespace Pksx.Pkhex.Engine;
 
-public sealed record PokedexSpecies(int Id, string Name, bool Seen, bool Caught, int? FlagSet = null, string? Flags = null, string? Regional = null);
+public sealed record PokedexSpecies(int Id, string Name, bool Seen, bool Caught, int? FlagSet = null, string? Flags = null, string? Regional = null, PokedexResearch? Research = null);
 public sealed record PokedexField(string Key, string Label, long Value, long Min, long Max, int? Species = null, [property: JsonIgnore] IReadOnlyList<int>? Values = null);
-public sealed record PokedexEdit(string Kind, int? Species, bool? Seen, bool? Caught, string? Field, long? Value, int? Flag = null, bool? On = null);
+public sealed record PokedexEdit(string Kind, int? Species, bool? Seen, bool? Caught, string? Field, long? Value, int? Flag = null, bool? On = null, int? Task = null);
 // FlagSets holds each distinct list of flag labels once; a species names its list and packs its values as 0 and 1.
 public sealed record PokedexProjection(string Status, string? Reason, List<PokedexSpecies> Species, List<PokedexField> Fields, List<string[]>? FlagSets = null, List<PokedexRegion>? Regions = null)
 {
@@ -17,8 +17,8 @@ public sealed record PokedexProjection(string Status, string? Reason, List<Poked
     {
         if (!save.HasPokeDex)
             return new("unavailable", "This Save File format has no Pokedex.", [], []);
-        if (save is not (SAV1 or SAV2 or SAV3 or SAV4 or SAV5 or SAV6XY or SAV6AO or SAV7SM or SAV7USUM or SAV7b or SAV8SWSH or SAV8BS or SAV9SV or SAV9ZA))
-            return new("unavailable", "Pokedex editing currently supports Generations 1 through 7 handheld Save Files, Let's Go, Sword and Shield, Brilliant Diamond and Shining Pearl, Scarlet and Violet, and Legends: Z-A.", [], []);
+        if (save is not (SAV1 or SAV2 or SAV3 or SAV4 or SAV5 or SAV6XY or SAV6AO or SAV7SM or SAV7USUM or SAV7b or SAV8SWSH or SAV8BS or SAV8LA or SAV9SV or SAV9ZA))
+            return new("unavailable", "Pokedex editing currently supports Generations 1 through 7 handheld Save Files, Let's Go, Sword and Shield, Brilliant Diamond and Shining Pearl, Legends: Arceus, Scarlet and Violet, and Legends: Z-A.", [], []);
         if (save is SAV9SV old && !ScarletVioletPokedex.Supported(old))
             return new("unavailable", ScarletVioletPokedex.OldLayout, [], []);
         List<string[]> flagSets = [];
@@ -38,7 +38,7 @@ public sealed record PokedexProjection(string Status, string? Reason, List<Poked
                 }
                 set = index;
             }
-            return new PokedexSpecies(id, GameInfo.Strings.specieslist[id], save.GetSeen((ushort)id), save.GetCaught((ushort)id), set, set is null ? null : string.Concat(flags.Select(f => f.On ? '1' : '0')), save is SAV8SWSH sw ? SwordShieldPokedex.Regional(sw, (ushort)id) : null);
+            return new PokedexSpecies(id, GameInfo.Strings.specieslist[id], save.GetSeen((ushort)id), save.GetCaught((ushort)id), set, set is null ? null : string.Concat(flags.Select(f => f.On ? '1' : '0')), save is SAV8SWSH sw ? SwordShieldPokedex.Regional(sw, (ushort)id) : null, save is SAV8LA la ? LegendsArceusPokedex.Research(la, (ushort)id) : null);
         }).ToList();
         List<PokedexField> fields = [];
         if (save is SAV2 s2)
@@ -113,6 +113,8 @@ public static partial class PkhexEngineExports
         var projection = PokedexProjection.From(save);
         if (projection.Status != "available")
             return SlotMutationResult.Fail("unsupported-save-file-edit", projection.Reason!);
+        if (edit.Task is not null || edit.Kind is "research" or "report")
+            return save is SAV8LA la && edit.Kind is "research" or "report" ? ApplyResearchEdit(la, edit) : SlotMutationResult.Fail("invalid-save-file-edit", "Only Legends: Arceus has Pokedex research.");
         if (edit.Kind == "flag")
         {
             if (edit.Species is not int owner || owner < 1 || owner > save.MaxSpeciesID || !PokedexFlags.InDex(save, owner) || edit.On is not bool on || edit.Seen is not null || edit.Caught is not null || edit.Field is not null || edit.Value is not null)
@@ -132,6 +134,8 @@ public static partial class PkhexEngineExports
             if (edit.Species is not int id || id < 1 || id > save.MaxSpeciesID || !PokedexFlags.InDex(save, id) || edit.Field is not null || edit.Value is not null || (edit.Kind == "seen" && (edit.Seen is null || edit.Caught is not null)) || (edit.Kind == "caught" && (edit.Caught is null || edit.Seen is not null)))
                 return SlotMutationResult.Fail("invalid-save-file-edit", "Choose a supported Pokedex species and flag.");
             var species = (ushort)id;
+            if (save is SAV8LA && edit.Seen == false && save.GetSeen(species))
+                return SlotMutationResult.Fail("invalid-save-file-edit", "Legends: Arceus keeps Seen once it is set. PKHeX cannot clear it, so Caught stays as it is.");
             var beforeSeen = save.GetSeen(species);
             var beforeCaught = save.GetCaught(species);
             if (edit.Seen is bool seen) PokedexFlags.SetSeen(save, species, seen);
