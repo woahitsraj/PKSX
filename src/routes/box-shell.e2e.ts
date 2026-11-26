@@ -6540,7 +6540,7 @@ test('pending Money reaches Boxes Export and the exported bytes contain the conf
 	await expect(boxMenu).toBeHidden();
 
 	await loadRoute(page, '/');
-	await importSaveThroughSaves(page, {
+	await importSaveAsNewThroughSaves(page, {
 		name: 'confirmed-money.sav',
 		mimeType: 'application/octet-stream',
 		buffer: exported
@@ -7854,7 +7854,7 @@ test('Saves uses one identity grid with internal scrolling at the landscape floo
 
 	const fixture = await readFile(emeraldFixturePath);
 	for (const name of ['alpha.sav', 'beta.sav', 'gamma.sav', 'delta.sav']) {
-		await importSaveThroughSaves(page, {
+		await (name === 'alpha.sav' ? importSaveThroughSaves : importSaveAsNewThroughSaves)(page, {
 			name,
 			mimeType: 'application/octet-stream',
 			buffer: fixture
@@ -7923,7 +7923,7 @@ test('portrait Saves keeps the document fixed and the grid at two columns', asyn
 
 	const fixture = await readFile(emeraldFixturePath);
 	for (const name of ['alpha.sav', 'beta.sav', 'gamma.sav']) {
-		await importSaveThroughSaves(page, {
+		await (name === 'alpha.sav' ? importSaveThroughSaves : importSaveAsNewThroughSaves)(page, {
 			name,
 			mimeType: 'application/octet-stream',
 			buffer: fixture
@@ -8047,7 +8047,7 @@ test('Saves imports distinct cards, opens cards and menus, and preserves failure
 	await chooseMainMenu(page, 'Saves');
 	await expect(grid).toHaveAttribute('aria-activedescendant', alphaTarget!);
 
-	await importSaveThroughSaves(page, {
+	await importSaveAsNewThroughSaves(page, {
 		name: 'beta.sav',
 		mimeType: 'application/octet-stream',
 		buffer: fixture
@@ -8230,7 +8230,7 @@ test('Saves menu activates its Save File before opening Trainer or Bag', async (
 	await expect(page.locator('.save-card')).toHaveCount(1);
 	await expect(page.locator('.save-card[aria-busy="true"]')).toHaveCount(0);
 
-	await importSaveThroughSaves(page, {
+	await importSaveAsNewThroughSaves(page, {
 		name: 'beta.sav',
 		mimeType: 'application/octet-stream',
 		buffer: fixture
