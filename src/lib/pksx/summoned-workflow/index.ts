@@ -20,6 +20,7 @@ export type SummonedWorkflowKind =
 	| 'storage-backup-menu'
 	| 'add-saves-menu'
 	| 'save-file-chooser'
+	| 'save-import-match'
 	| 'storage-backup-confirmation'
 	| 'source-picker'
 	| 'box-picker'
