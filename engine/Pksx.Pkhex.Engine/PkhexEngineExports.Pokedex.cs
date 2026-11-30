@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using PKHeX.Core;
 
 namespace Pksx.Pkhex.Engine;
@@ -8,6 +9,9 @@ public sealed record PokedexEdit(string Kind, int? Species, bool? Seen, bool? Ca
 // FlagSets holds each distinct list of flag labels once; a species names its list and packs its values as 0 and 1.
 public sealed record PokedexProjection(string Status, string? Reason, List<PokedexSpecies> Species, List<PokedexField> Fields, List<string[]>? FlagSets = null)
 {
+    // PKHeX writes the Generation 7 Spinda patterns without a public accessor.
+    internal const int SpindaOffset7 = 0x8E8;
+
     public static PokedexProjection From(SaveFile save)
     {
         if (!save.HasPokeDex)
@@ -67,6 +71,15 @@ public sealed record PokedexProjection(string Status, string? Reason, List<Poked
             fields.Add(new("national-mode", "National Pokedex mode (0 = off, 1 = on)", d6.IsNationalDexMode ? 1 : 0, 0, 1));
             fields.Add(new("opens-on", "Species number the Pokedex opens on", d6.InitialSpecies, 0, save.MaxSpeciesID));
             fields.Add(new("spinda-pid", "Spinda display PID", d6.Spinda, 0, uint.MaxValue, (int)PKHeX.Core.Species.Spinda));
+        }
+        if (save is SAV7 s7)
+        {
+            fields.Add(new("national", "National Pokedex (0 = off, 1 = on)", s7.Zukan.NationalDex ? 1 : 0, 0, 1));
+            // PKHeX only reads this value; equal bounds make the field read-only.
+            long viewed = s7.Zukan.CurrentViewedDex;
+            fields.Add(new("last-viewed", "Last viewed species number", viewed, viewed, viewed));
+            for (var i = 0; i < 4; i++)
+                fields.Add(new($"spinda-pid-{i}", $"Spinda display PID: {PokedexFlags.Genders[i]}", BinaryPrimitives.ReadUInt32LittleEndian(s7.Zukan.Data[(SpindaOffset7 + i * 4)..]), 0, uint.MaxValue, (int)PKHeX.Core.Species.Spinda));
         }
         if (save is SAV6AO ao)
         {
@@ -149,6 +162,12 @@ public static partial class PkhexEngineExports
             case (SAV5 s5, "national-mode"): s5.Zukan.IsNationalDexMode = value != 0; break;
             case (SAV5 s5, "opens-on"): s5.Zukan.InitialSpecies = (ushort)value; break;
             case (SAV5 s5, "spinda-pid"): s5.Zukan.Spinda = (uint)value; break;
+            case (SAV7 s7, "national"): s7.Zukan.NationalDex = value != 0; break;
+            case (SAV7 s7, _) when field.Key.StartsWith("spinda-pid-"):
+                var pattern = field.Key[^1] - '0';
+                BinaryPrimitives.WriteUInt32LittleEndian(s7.Zukan.Data[(PokedexProjection.SpindaOffset7 + pattern * 4)..], (uint)value);
+                s7.Zukan.Data[0x84] |= (byte)(1 << pattern);
+                break;
             case (SAV6AO ao, _) when field.Species is int id && field.Key.StartsWith("seen-count-"): ao.Zukan.SetCountSeen((ushort)id, (ushort)value); break;
             case (SAV6AO ao, _) when field.Species is int id && field.Key.StartsWith("obtained-count-"): ao.Zukan.SetCountObtained((ushort)id, (ushort)value); break;
             case (SAV6, "national"): PokedexFlags.Dex6(save)!.IsNationalDexUnlocked = value != 0; break;

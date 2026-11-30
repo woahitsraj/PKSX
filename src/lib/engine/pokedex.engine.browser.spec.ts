@@ -1,5 +1,6 @@
 import { expect, test } from 'vitest';
 import { createPkhexEngine } from './pkhex-engine';
+import type { PokedexEdit } from './types';
 
 const enginePromise = createPkhexEngine();
 
@@ -103,7 +104,11 @@ for (const [file, count] of cases) {
 												]).flat()
 											: [])
 									]
-								: []
+								: [
+										['national', null],
+										['last-viewed', null],
+										...[0, 1, 2, 3].map((i) => [`spinda-pid-${i}`, 327])
+									]
 		);
 		expect(Boolean(dex.flagSets)).toBe(count > 386);
 		for (const [kind, flag, other] of [
@@ -288,3 +293,95 @@ for (const [file, absent, present] of [
 		expect(rejected.ok).toBe(false);
 	}, 60_000);
 }
+
+async function openDex(file: string) {
+	const url = fixtures[`../../../test-fixtures/save-files/${file}`];
+	if (typeof url !== 'string') throw new Error(`Missing ${file}`);
+	let bytes: Uint8Array = new Uint8Array(await (await fetch(url)).arrayBuffer());
+	const engine = await enginePromise;
+	const loaded = await engine.loadSaveWorkspace(bytes, file, 0);
+	if (!loaded.ok) throw new Error(loaded.error.message);
+	let dex = loaded.value.saveFile?.pokedex;
+	const labels = (id: number) => dex?.flagSets?.[dex.species[id - 1].flagSet ?? -1] ?? [];
+	return {
+		labels,
+		on: (id: number) => labels(id).filter((_, i) => dex?.species[id - 1].flags?.[i] === '1'),
+		field: (key: string) => dex?.fields.find((f) => f.key === key),
+		bytes: () => bytes,
+		async edit(pokedex: PokedexEdit) {
+			const result = await engine.applySaveFileEditOperation(bytes, file, { pokedex }, 0);
+			if (!result.ok) return false;
+			bytes = result.value.bytes;
+			dex = result.value.workspace.saveFile?.pokedex;
+			return true;
+		},
+		async flag(id: number, label: string, on: boolean) {
+			const flag = labels(id).indexOf(label);
+			expect(await this.edit({ kind: 'flag', species: id, flag, on })).toBe(true);
+		}
+	};
+}
+
+test.each([
+	['pkmds-blazor/pokemon-y.sav', 'Caught in an earlier generation'],
+	['pkmds-blazor/pokemon-alpha-sapphire.sav', null],
+	['bl1ndbeholder-pokemon-saves/ultra-sun/011020252224.sav', null]
+])(
+	'Seen off clears Displayed as PKHeX does: %s',
+	async (file, earlier) => {
+		const dex = await openDex(file);
+		const displayed = () => dex.on(25).filter((label) => label.startsWith('Displayed: '));
+		const base = displayed();
+		const seen = dex.labels(25).filter((label) => /^Seen: [^(]*$/.test(label));
+		for (const label of seen) await dex.flag(25, label, true);
+		if (!base.length) await dex.flag(25, 'Displayed: female', true);
+		if (earlier) await dex.flag(25, earlier, true);
+		// The last Seen flag takes Displayed with it, and an earlier one does not.
+		for (const label of seen.slice(1)) await dex.flag(25, label, false);
+		expect(displayed()).not.toEqual([]);
+		await dex.flag(25, seen[0], false);
+		expect(displayed()).toEqual([]);
+		if (earlier) expect(dex.on(25)).toContain(earlier);
+		await dex.edit({ kind: 'seen', species: 25, seen: true });
+		expect(displayed()).toHaveLength(1);
+		await dex.edit({ kind: 'seen', species: 25, seen: false });
+		expect(displayed()).toEqual([]);
+		if (earlier) expect(dex.on(25)).not.toContain(earlier);
+		if (dex.field('seen-count-25')) expect(dex.field('seen-count-25')?.value).toBe(0);
+	},
+	60_000
+);
+
+test.each([
+	['pkmds-blazor/pokemon-sun.sav', 105, false],
+	['bl1ndbeholder-pokemon-saves/ultra-sun/011020252224.sav', 105, true]
+])(
+	'Generation 7 values and form entries: %s',
+	async (file, marowak, totem) => {
+		const dex = await openDex(file);
+		const large = (id: number) => dex.labels(id).some((label) => label.endsWith('(Large)'));
+		// PKHeX's form table gives Raticate a Totem bit in every game, and Marowak only in Ultra Sun and Ultra Moon.
+		expect([large(20), large(marowak)]).toEqual([true, totem]);
+		expect(dex.labels(678)).toContain('Seen: female');
+		expect(dex.labels(678).join()).not.toContain('♀');
+		const viewed = dex.field('last-viewed');
+		expect([viewed?.min, viewed?.max]).toEqual([viewed?.value, viewed?.value]);
+		const other = (viewed?.value ?? 0) + 1;
+		expect(await dex.edit({ kind: 'field', field: 'last-viewed', value: other })).toBe(false);
+		const values = [11, 22, 33, 4294967295];
+		for (const [i, value] of values.entries())
+			await dex.edit({ kind: 'field', field: `spinda-pid-${i}`, value });
+		const engine = await enginePromise;
+		const exported = await engine.serializeSave(dex.bytes(), file);
+		if (!exported.ok) throw new Error(exported.error.message);
+		const reread = await engine.loadSaveWorkspace(
+			Uint8Array.from(atob(exported.value.bytesBase64), (c) => c.charCodeAt(0)),
+			file,
+			0
+		);
+		if (!reread.ok) throw new Error(reread.error.message);
+		const fields = reread.value.saveFile?.pokedex?.fields ?? [];
+		expect(fields.filter((f) => f.species === 327).map((f) => f.value)).toEqual(values);
+	},
+	60_000
+);

@@ -431,3 +431,49 @@ for (const [generation, file, name, flag, absent] of [
 		expect(await readSafetyState(page)).toEqual({ backups: 1, dirty: true });
 	});
 }
+
+async function openFixture(page: Page, file: string) {
+	await loadRoute(page, '/');
+	await page
+		.getByLabel('Import Save File')
+		.setInputFiles(path.resolve('test-fixtures/save-files', file));
+	await expect(page.getByText(/imported and made active/)).toBeVisible({ timeout: 90_000 });
+	await choose(page, 'Pokedex');
+}
+
+for (const [file, cleared] of [
+	['pkmds-blazor/pokemon-alpha-sapphire.sav', 'Times seen'],
+	['pkmds-blazor/pokemon-y.sav', 'Caught in an earlier generation']
+] as const) {
+	test(`Seen off names what it also clears: ${cleared}`, async ({ page }) => {
+		await openFixture(page, file);
+		const search = page.getByRole('searchbox');
+		// "Times seen" is on every species, so it must not match them all.
+		await search.fill('seen');
+		await expect(page.getByText('No matching species.')).toBeVisible();
+		await search.fill('Pikachu');
+		await page.getByRole('button', { name: 'Pikachu Seen', exact: true }).click();
+		await expect(
+			page.getByText(new RegExp(`Pikachu Seen off also cleared: .*${cleared}`))
+		).toBeVisible({ timeout: 90_000 });
+	});
+}
+
+test('Generation 7 shows the last viewed species, Spinda patterns and the Meowstic sprite', async ({
+	page
+}) => {
+	await openFixture(page, 'pkmds-blazor/pokemon-sun.sav');
+	const search = page.getByRole('searchbox');
+	await expect(page.getByText(/^Last viewed species number: \d+$/)).toBeVisible();
+	await expect(page.getByLabel(/^National Pokedex/)).toBeVisible();
+	await expect(page.getByLabel(/^Last viewed/)).toHaveCount(0);
+	await search.fill('Spinda');
+	await page.getByRole('button', { name: 'Spinda values', exact: true }).click();
+	await expect(page.getByLabel(/^Spinda display PID: /)).toHaveCount(4);
+	await search.fill('Meowstic');
+	await expect(page.locator('.species-row img.sprite')).not.toHaveJSProperty('naturalWidth', 0);
+	await page.getByRole('button', { name: 'Meowstic values', exact: true }).click();
+	await expect(
+		page.getByRole('button', { name: 'Meowstic Seen: female', exact: true })
+	).toBeVisible();
+});

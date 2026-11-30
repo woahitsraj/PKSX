@@ -12,7 +12,7 @@ internal static class PokedexFlags
     private static readonly string[] Languages4 = ["Japanese", "English", "French", "German", "Italian", "Spanish"];
     private static readonly string[] Languages5 = ["Japanese", "English", "French", "Italian", "German", "Spanish", "Korean"];
     private static readonly string[] Languages7 = [.. Languages5, "Chinese (simplified)", "Chinese (traditional)"];
-    private static readonly string[] Genders = ["male or genderless", "female", "shiny male or genderless", "shiny female"];
+    internal static readonly string[] Genders = ["male or genderless", "female", "shiny male or genderless", "shiny female"];
     private static readonly string[] FormStates = ["Form seen", "Form seen shiny", "Form displayed", "Form displayed shiny"];
 
     public static void SetSeen(SaveFile save, ushort species, bool seen)
@@ -38,7 +38,10 @@ internal static class PokedexFlags
                 break;
             case SAV6 when Dex6(save) is { } d6:
                 if (!seen)
+                {
                     d6.ClearSeen(species);
+                    d6.ClearDisplayed(species);
+                }
                 else if (!d6.GetSeen(species))
                 {
                     d6.SetSeen(species, female ? 1 : 0);
@@ -48,7 +51,10 @@ internal static class PokedexFlags
                 break;
             case SAV7 s7 when !seen:
                 for (var r = 0; r < 4; r++)
+                {
                     s7.Zukan.SetSeen(species, r, false);
+                    s7.Zukan.SetDisplayed(species - 1, r, false);
+                }
                 break;
             case SAV7 s7 when !s7.Zukan.GetSeen(species):
                 s7.Zukan.SetSeen(species, female ? 1 : 0, true);
@@ -211,7 +217,7 @@ internal static class PokedexFlags
             if (entry < 0)
                 continue;
             var name = FormName(names, form);
-            AddRegions(flags, $" ({name})", dex.GetBaseSpeciesGenderValue(entry), region => dex.GetSeen((ushort)(entry + 1), region), (region, on) => dex.SetSeen((ushort)(entry + 1), region, on), region => dex.GetDisplayed(entry, region), (region, on) => dex.SetDisplayed(entry, region, on));
+            AddRegions(flags, name is "Male" or "Female" ? "" : $" ({name})", dex.GetBaseSpeciesGenderValue(entry), region => dex.GetSeen((ushort)(entry + 1), region), (region, on) => dex.SetSeen((ushort)(entry + 1), region, on), region => dex.GetDisplayed(entry, region), (region, on) => dex.SetDisplayed(entry, region, on));
         }
         return flags;
     }
@@ -231,6 +237,9 @@ internal static class PokedexFlags
                     {
                         if (isShown) setDisplayed(r, value);
                         else setSeen(r, value);
+                        // PKHeX's editors clear Displayed with the last Seen flag.
+                        if (!isShown && !value && !Enumerable.Range(0, 4).Any(seen))
+                            for (var i = 0; i < 4; i++) setDisplayed(i, false);
                     }));
             }
         }
@@ -254,5 +263,11 @@ internal static class PokedexFlags
     private static string[] FormNames(SaveFile save, ushort species) =>
         FormConverter.GetFormList(species, GameInfo.Strings.Types, GameInfo.Strings.forms, GameInfo.GenderSymbolUnicode, save.Context);
 
-    private static string FormName(string[] names, int form) => form < names.Length && names[form].Length != 0 ? names[form] : $"Form {form}";
+    private static string FormName(string[] names, int form) => names.ElementAtOrDefault(form) switch
+    {
+        null or "" => $"Form {form}",
+        "♂" => "Male",
+        "♀" => "Female",
+        var name => name,
+    };
 }

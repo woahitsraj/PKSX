@@ -46,11 +46,22 @@
 		}, {})
 	);
 	const fieldsOf = (id: number) => speciesFields[id] ?? [];
+	// A label that several species share, such as "Times seen", cannot narrow the search.
+	const labelCounts = $derived(
+		fields.reduce<Record<string, number>>((counts, f) => {
+			counts[f.label] = (counts[f.label] ?? 0) + 1;
+			return counts;
+		}, {})
+	);
+	const searchLabels = (id: number) =>
+		fieldsOf(id)
+			.map((f) => f.label)
+			.filter((label) => labelCounts[label] === 1);
 	const flagsOf = (entry: PokedexProjection['species'][number]) =>
 		typeof entry.flagSet === 'number' ? (pokedex?.flagSets?.[entry.flagSet] ?? []) : [];
 	const species = $derived(
 		all.filter((s) =>
-			[s.id, s.name, ...fieldsOf(s.id).map((f) => f.label)]
+			[s.id, s.name, ...searchLabels(s.id)]
 				.join(' ')
 				.toLowerCase()
 				.includes(query.trim().toLowerCase())
@@ -108,13 +119,11 @@
 	}
 
 	function spriteUrl(speciesId: number) {
-		const entry = resolveSpriteCatalogEntry({
-			speciesId,
-			form: 0,
-			isEgg: false,
-			isShiny: false,
-			displaySex: 'default'
-		});
+		// Some species, such as Meowstic, have only sex-specific sprites.
+		const identity = { speciesId, form: 0, isEgg: false, isShiny: false };
+		const entry =
+			resolveSpriteCatalogEntry({ ...identity, displaySex: 'default' }) ??
+			resolveSpriteCatalogEntry({ ...identity, displaySex: 'male' });
 		return entry ? asset(entry.path) : null;
 	}
 
@@ -190,12 +199,25 @@
 		target?.scrollIntoView({ block: 'nearest' });
 	}
 
+	// The values a species holds besides its Seen flags.
+	function savedState(id: number) {
+		const entry = all.find((s) => s.id === id);
+		if (!entry) return [];
+		return [
+			...fieldsOf(id).filter((f) => f.value !== 0),
+			...flagsOf(entry)
+				.filter((label, i) => entry.flags?.[i] === '1' && !label.startsWith('Seen: '))
+				.map((label) => ({ label }))
+		].map((f) => f.label);
+	}
+
 	async function apply(key: string, edit: PokedexEdit) {
 		if (!workspace || pendingKey) return;
 		const coordinator = getSaveFileEditCoordinator();
 		const origin = coordinator.openWorkspace(workspace, getCachedActiveWorkspaceBox());
 		pendingKey = key;
 		fieldErrors = {};
+		const before = edit.kind === 'seen' && !edit.seen ? savedState(edit.species) : [];
 		let failure = '';
 		try {
 			const result = await coordinator.enqueueEdit(origin, {
@@ -204,6 +226,12 @@
 			});
 			if (!mounted) return;
 			if (result.workspace) acceptWorkspace(result.workspace);
+			if (result.ok && edit.kind === 'seen' && before.length) {
+				const kept = savedState(edit.species);
+				const cleared = before.filter((label) => !kept.includes(label));
+				const name = all.find((s) => s.id === edit.species)?.name;
+				if (cleared.length) toast.success(`${name} Seen off also cleared: ${cleared.join(', ')}.`);
+			}
 			if (!result.ok) failure = result.message;
 		} catch (error) {
 			failure = error instanceof Error ? error.message : String(error);
@@ -258,6 +286,14 @@
 {/snippet}
 
 {#snippet fieldForm(field: PokedexField, fallbacks?: string)}
+	{#if field.min === field.max}
+		<p class="field-fixed">{field.label}: <span class="num">{field.value}</span></p>
+	{:else}
+		{@render fieldInput(field, fallbacks)}
+	{/if}
+{/snippet}
+
+{#snippet fieldInput(field: PokedexField, fallbacks?: string)}
 	{@const error = fieldErrors[field.key]}
 	<!-- The shell names focus targets pksx-pokedex-<identity>; match it so the label holds. -->
 	{@const inputId = `pksx-pokedex-field-${field.key}`}
@@ -932,6 +968,10 @@
 		gap: var(--pksx-space-2);
 		min-width: 0;
 		padding-block-end: var(--pksx-space-1);
+	}
+
+	.field-fixed {
+		margin: 0;
 	}
 
 	.details {
