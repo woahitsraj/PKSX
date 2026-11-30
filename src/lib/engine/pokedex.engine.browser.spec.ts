@@ -489,3 +489,94 @@ for (const file of [
 		);
 	}, 60_000);
 }
+
+const letsGoFile = 'raj-pokemon-save-backups/switch/pokemon-lets-go-eevee-2025-03-24-savedata.bin';
+
+async function openLetsGo() {
+	const url = fixtures[`../../../test-fixtures/save-files/${letsGoFile}`];
+	if (typeof url !== 'string') throw new Error(`Missing ${letsGoFile}`);
+	let bytes: Uint8Array = new Uint8Array(await (await fetch(url)).arrayBuffer());
+	const engine = await enginePromise;
+	const load = async () => {
+		const loaded = await engine.loadSaveWorkspace(bytes, letsGoFile, 0);
+		const dex = loaded.ok ? loaded.value.saveFile?.pokedex : null;
+		if (!dex) throw new Error('Pokedex unavailable');
+		return dex;
+	};
+	const labels = async (id: number) => {
+		const dex = await load();
+		return dex.flagSets?.[dex.species.find((s) => s.id === id)?.flagSet ?? -1] ?? [];
+	};
+	return {
+		load,
+		labels,
+		on: async (id: number) => {
+			const flags = (await load()).species.find((s) => s.id === id)?.flags;
+			return (await labels(id)).filter(
+				(label, i) => /^(Seen|Disp)/.test(label) && flags?.[i] === '1'
+			);
+		},
+		apply: async (edit: PokedexEdit) => {
+			const result = await engine.applySaveFileEditOperation(
+				bytes,
+				letsGoFile,
+				{ pokedex: edit },
+				0
+			);
+			if (!result.ok) throw new Error(result.error.message);
+			bytes = result.value.bytes;
+		}
+	};
+}
+
+test("Let's Go lists only the forms that the game stores", async () => {
+	const { load, labels } = await openLetsGo();
+	const forms = new Map<string, number[]>();
+	for (const { id } of (await load()).species)
+		for (const label of await labels(id)) {
+			const form = /^(?:Seen|Displayed): .* \((.*)\)$/.exec(label)?.[1];
+			if (form) forms.set(form, [...new Set([...(forms.get(form) ?? []), id])]);
+		}
+	expect([...forms.keys()].sort()).toEqual(['Alola', 'Mega', 'Mega X', 'Mega Y']);
+	expect(forms.get('Alola')).toEqual([
+		19, 20, 26, 27, 28, 37, 38, 50, 51, 52, 53, 74, 75, 76, 88, 89, 103, 105
+	]);
+	expect(forms.get('Mega X')).toEqual([6, 150]);
+}, 60_000);
+
+test("Let's Go Seen off clears Caught and every Displayed flag", async () => {
+	const { load, labels, on, apply } = await openLetsGo();
+	const alola = (await labels(20)).indexOf('Seen: female (Alola)');
+	await apply({ kind: 'seen', species: 20, seen: true });
+	await apply({ kind: 'caught', species: 20, caught: true });
+	await apply({ kind: 'flag', species: 20, flag: alola, on: true });
+	expect(await on(20)).toContain('Displayed: female (Alola)');
+	await apply({ kind: 'seen', species: 20, seen: false });
+	expect((await load()).species.find((s) => s.id === 20)).toMatchObject({
+		seen: false,
+		caught: false
+	});
+	expect(await on(20)).toEqual([]);
+}, 60_000);
+
+test.each(['', ' (Alola)'])(
+	"Let's Go displays one Seen variant: Raticate%s",
+	async (form) => {
+		const { labels, on, apply } = await openLetsGo();
+		const all = await labels(20);
+		const set = async (label: string, value: boolean) =>
+			apply({ kind: 'flag', species: 20, flag: all.indexOf(label + form), on: value });
+		const named = (...list: string[]) => list.map((label) => label + form);
+		await set('Seen: female', true);
+		expect(await on(20)).toEqual(named('Seen: female', 'Displayed: female'));
+		await set('Displayed: shiny female', true);
+		expect(await on(20)).toEqual(
+			named('Seen: female', 'Seen: shiny female', 'Displayed: shiny female')
+		);
+		await set('Seen: shiny female', false);
+		expect(await on(20)).toEqual(named('Seen: female', 'Displayed: female'));
+		await set('Seen: female', false);
+		expect(await on(20)).toEqual([]);
+	},
+	60_000
+);

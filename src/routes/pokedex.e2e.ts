@@ -513,9 +513,7 @@ test("Let's Go Pokedex edits flags and size records, then exports", async ({ pag
 	await expect(flag).toBeFocused();
 	await expect.poll(() => readSafetyState(page)).toEqual({ backups: 1, dirty: true });
 	// Size records exist only in the Let's Go Pokedex.
-	const height = page.getByLabel('Tallest record height (no record: height 254, weight 127)', {
-		exact: true
-	});
+	const height = page.getByLabel('Tallest record height', { exact: true });
 	await height.fill('300');
 	await height.press('Enter');
 	await expect(height).toHaveJSProperty('validity.valid', false);
@@ -532,6 +530,24 @@ test("Let's Go Pokedex edits flags and size records, then exports", async ({ pag
 	await values.click();
 	await values.click();
 	await expect(height).toHaveValue(value);
+	// An Alola form edit displays its first Seen variant, and Seen off clears it.
+	await search.fill('Raticate');
+	await page.getByRole('button', { name: 'Raticate values', exact: true }).click();
+	const raticate = (label: string) =>
+		page.getByRole('button', { name: `Raticate ${label}`, exact: true });
+	await expect(raticate('Seen: female (Form 2)')).toHaveCount(0);
+	await raticate('Seen').click();
+	await expect(raticate('Seen')).toHaveAttribute('aria-pressed', 'true', { timeout: 90_000 });
+	await raticate('Seen: female (Alola)').click();
+	await expect(raticate('Displayed: female (Alola)')).toHaveAttribute('aria-pressed', 'true', {
+		timeout: 90_000
+	});
+	await expect(raticate('Seen: female (Alola)')).toBeFocused();
+	await raticate('Seen').click();
+	await expect(raticate('Displayed: female (Alola)')).toHaveAttribute('aria-pressed', 'false', {
+		timeout: 90_000
+	});
+	expect(await readSafetyState(page)).toEqual({ backups: 1, dirty: true });
 	await choose(page, 'Boxes');
 	await page
 		.getByRole('button', { name: /Open Box Menu for/ })
