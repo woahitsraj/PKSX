@@ -1,10 +1,11 @@
 using System.Buffers.Binary;
+using System.Text.Json.Serialization;
 using PKHeX.Core;
 
 namespace Pksx.Pkhex.Engine;
 
 public sealed record PokedexSpecies(int Id, string Name, bool Seen, bool Caught, int? FlagSet = null, string? Flags = null);
-public sealed record PokedexField(string Key, string Label, long Value, long Min, long Max, int? Species = null);
+public sealed record PokedexField(string Key, string Label, long Value, long Min, long Max, int? Species = null, [property: JsonIgnore] IReadOnlyList<int>? Values = null);
 public sealed record PokedexEdit(string Kind, int? Species, bool? Seen, bool? Caught, string? Field, long? Value, int? Flag = null, bool? On = null);
 // FlagSets holds each distinct list of flag labels once; a species names its list and packs its values as 0 and 1.
 public sealed record PokedexProjection(string Status, string? Reason, List<PokedexSpecies> Species, List<PokedexField> Fields, List<string[]>? FlagSets = null)
@@ -158,6 +159,8 @@ public static partial class PkhexEngineExports
             return SlotMutationResult.Fail("invalid-save-file-edit", "Choose a supported Pokedex field and a value in its range.");
         if (value == field.Value)
             return SlotMutationResult.Success(false);
+        if (field.Values is { } values && !values.Contains((int)value))
+            return SlotMutationResult.Fail("invalid-save-file-edit", $"Choose a value for {field.Label}.");
         switch (save, field.Key)
         {
             case (SAV2 s2, "unown-first"): s2.UnownFirstSeen = (int)value; break;

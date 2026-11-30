@@ -2,6 +2,23 @@ using PKHeX.Core;
 
 namespace Pksx.Pkhex.Engine;
 
+internal static class Gen9Pokedex
+{
+    public static int[] Genders(IGenderDetail info) => info.IsDualGender ? [0, 1] : [info.FixedGender()];
+
+    // A stored value outside the list stays valid until it changes.
+    public static PokedexField? Field(string key, string label, int value, IReadOnlyCollection<int> values, ushort species, string[]? names = null)
+    {
+        if (values.All(v => v == value))
+            return null;
+        var sorted = values.Order().ToList();
+        var ranges = names is null
+            ? sorted.Where(v => !values.Contains(v - 1)).Zip(sorted.Where(v => !values.Contains(v + 1)), (a, b) => a == b ? $"{a}" : $"{a} to {b}")
+            : sorted.Select(v => $"{v} = {names[v]}");
+        return new(key, $"{label} ({string.Join(", ", ranges)})", value, Math.Min(sorted[0], value), Math.Max(sorted[^1], value), species, sorted);
+    }
+}
+
 // Scarlet and Violet keep one Kitakami-layout entry per species, with a displayed form, gender, and shiny state per regional Pokedex.
 internal static class ScarletVioletPokedex
 {
@@ -24,21 +41,13 @@ internal static class ScarletVioletPokedex
         return save.Personal.IsPresentInGame(species, form) && (save.SaveRevision >= 2 || pi.DexGroup <= save.SaveRevision + 1);
     }
 
-    private static byte First(SAV9SV save, ushort species)
-    {
-        for (byte form = 0; form < save.Personal[species].FormCount; form++)
-            if (Allowed(save, species, form))
-                return form;
-        return 0;
-    }
+    private static List<int> Forms(SAV9SV save, ushort species) => [.. Enumerable.Range(0, save.Personal[species].FormCount).Where(f => Allowed(save, species, (byte)f))];
 
-    public static bool InDex(SAV9SV save, int species)
-    {
-        for (byte form = 0; form < save.Personal[species].FormCount; form++)
-            if (Allowed(save, (ushort)species, form))
-                return true;
-        return false;
-    }
+    private static byte First(SAV9SV save, ushort species) => (byte)Forms(save, species).FirstOrDefault();
+
+    private static HashSet<int> Genders(SAV9SV save, ushort species) => [.. Forms(save, species).SelectMany(f => Gen9Pokedex.Genders(save.Personal.GetFormEntry(species, (byte)f)))];
+
+    public static bool InDex(SAV9SV save, int species) => Forms(save, (ushort)species).Count != 0;
 
     private static bool InRegion(SAV9SV save, ushort species, int region)
     {
@@ -114,12 +123,12 @@ internal static class ScarletVioletPokedex
         Form("Form caught", f => dex.Get(species).GetObtainedForm(f), (f, on) => dex.Get(species).SetObtainedForm(f, on));
         Form("Form known", f => dex.Get(species).GetHeardForm(f), (f, on) => dex.Get(species).SetHeardForm(f, on));
         Form("Form viewed", f => dex.Get(species).GetCheckedForm(f), (f, on) => dex.Get(species).SetCheckedForm(f, on));
+        var genders = Genders(save, species);
         for (byte gender = 0; gender < SeenGenders.Length; gender++)
         {
             var g = gender;
             var on = dex.Get(species).GetIsGenderSeen(g);
-            var applies = g switch { 0 => !info.OnlyFemale && !info.Genderless, 1 => !info.OnlyMale && !info.Genderless, _ => info.Genderless };
-            if (applies || on)
+            if (genders.Contains(g) || on)
                 flags.Add(new($"Seen: {SeenGenders[g]}", on, value => dex.Get(species).SetIsGenderSeen(g, value)));
         }
         flags.Add(new("Seen: shiny", dex.Get(species).GetIsModelSeen(true), on => dex.Get(species).SetIsModelSeen(true, on)));
@@ -142,16 +151,17 @@ internal static class ScarletVioletPokedex
         {
             if (!InDex(save, species))
                 continue;
-            var count = save.Personal[species].FormCount;
+            var (forms, genders) = (Forms(save, species), Genders(save, species));
             for (var region = 0; region < Regions.Length; region++)
             {
                 var (form, gender, _) = Display(dex.Get(species), region);
                 if (!InRegion(save, species, region) && form == 0 && gender == 0)
                     continue;
                 var key = Regions[region].ToLowerInvariant();
-                if (count > 1 || form != 0)
-                    yield return new($"{key}-form-{species}", $"{Regions[region]} Pokedex: displayed form (0 to {count - 1})", form, 0, Math.Max(count - 1, form), species);
-                yield return new($"{key}-gender-{species}", $"{Regions[region]} Pokedex: displayed gender (0 = male, 1 = female, 2 = genderless)", gender, 0, Math.Max((byte)2, gender), species);
+                if (Gen9Pokedex.Field($"{key}-form-{species}", $"{Regions[region]} Pokedex: displayed form", form, forms, species) is { } formField)
+                    yield return formField;
+                if (Gen9Pokedex.Field($"{key}-gender-{species}", $"{Regions[region]} Pokedex: displayed gender", gender, genders, species, SeenGenders) is { } genderField)
+                    yield return genderField;
             }
         }
     }
@@ -192,14 +202,13 @@ internal static class LegendsZAPokedex
         (LanguageID.SpanishL, "Spanish (Latin America)"),
     ];
     private static readonly string[] SeenGenders = ["male", "female", "genderless"];
+    private static readonly string[] DisplayGenders = ["genderless", "male", "female", "no gender difference"];
 
-    private static byte First(SAV9ZA save, ushort species)
-    {
-        for (byte form = 0; form < save.Personal[species].FormCount; form++)
-            if (save.Personal.IsPresentInGame(species, form))
-                return form;
-        return 0;
-    }
+    private static List<int> Forms(SAV9ZA save, ushort species) => [.. Enumerable.Range(0, save.Personal[species].FormCount).Where(f => save.Personal.IsPresentInGame(species, (byte)f))];
+
+    private static byte First(SAV9ZA save, ushort species) => (byte)Forms(save, species).FirstOrDefault();
+
+    private static HashSet<int> Genders(SAV9ZA save, ushort species) => [.. Forms(save, species).SelectMany(f => Gen9Pokedex.Genders(save.Personal.GetFormEntry(species, (byte)f)))];
 
     public static bool InDex(SAV9ZA save, int species)
     {
@@ -269,12 +278,12 @@ internal static class LegendsZAPokedex
         Form("Form seen", f => dex.GetEntry(species).GetIsFormSeen(f), (f, on) => dex.GetEntry(species).SetIsFormSeen(f, on));
         Form("Form caught", f => dex.GetEntry(species).GetIsFormCaught(f), (f, on) => dex.GetEntry(species).SetIsFormCaught(f, on));
         Form("Form seen shiny", f => dex.GetEntry(species).GetIsShinySeen(f), (f, on) => dex.GetEntry(species).SetIsShinySeen(f, on));
+        var genders = Genders(save, species);
         for (byte gender = 0; gender < SeenGenders.Length; gender++)
         {
             var g = gender;
             var on = dex.GetEntry(species).GetIsGenderSeen(g);
-            var applies = g switch { 0 => !info.OnlyFemale && !info.Genderless, 1 => !info.OnlyMale && !info.Genderless, _ => info.Genderless };
-            if (applies || on)
+            if (genders.Contains(g) || on)
                 flags.Add(new($"Seen: {SeenGenders[g]}", on, value => dex.GetEntry(species).SetIsGenderSeen(g, value)));
         }
         var megas = Megas(save, species);
@@ -316,10 +325,17 @@ internal static class LegendsZAPokedex
                 continue;
             var entry = save.Zukan.GetEntry(species);
             var (form, gender) = (entry.DisplayForm, (byte)entry.DisplayGender);
-            var count = save.Personal[species].FormCount;
-            if (count > 1 || form != 0)
-                yield return new($"za-form-{species}", $"Displayed form (0 to {count - 1})", form, 0, Math.Max(count - 1, form), species);
-            yield return new($"za-gender-{species}", "Displayed gender (0 = genderless, 1 = male, 2 = female, 3 = no gender difference)", gender, 0, Math.Max((byte)3, gender), species);
+            var forms = Forms(save, species);
+            HashSet<int> genders = [];
+            foreach (var f in forms)
+                foreach (var g in Gen9Pokedex.Genders(save.Personal.GetFormEntry(species, (byte)f)))
+                    genders.Add((int)entry.GetDisplayGender((Gender)g, species, (byte)f));
+            var formField = Gen9Pokedex.Field($"za-form-{species}", "Displayed form", form, forms, species);
+            var genderField = Gen9Pokedex.Field($"za-gender-{species}", "Displayed gender", gender, genders, species, DisplayGenders);
+            if (formField is not null)
+                yield return formField;
+            if (genderField is not null)
+                yield return genderField;
         }
     }
 

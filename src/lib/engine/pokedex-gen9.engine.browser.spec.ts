@@ -92,7 +92,7 @@ test('Scarlet and Violet report their own Pokedex state and none from Legends: Z
 	expect(dex.fields.filter((f) => f.species === null)).toEqual([]);
 	expect(dex.fields.some((f) => f.key.startsWith('za-'))).toBe(false);
 	expect(dex.fields.find((f) => f.key === 'paldea-gender-25')?.label).toBe(
-		'Paldea Pokedex: displayed gender (0 = male, 1 = female, 2 = genderless)'
+		'Paldea Pokedex: displayed gender (0 = male, 1 = female)'
 	);
 });
 
@@ -150,3 +150,29 @@ test('Legends: Z-A edits Seen, Mega and displayed values, then exports', async (
 	expect(save.entry(25, after)).toMatchObject({ seen: true, caught: true });
 	expect((await save.apply({ kind: 'caught', species: 10, caught: true })).ok).toBe(false);
 }, 60_000);
+
+// Violet Pikachu has forms 0 to 7 and 9; Z-A Pikachu has only form 0.
+for (const [file, key, label, bad, good] of [
+	[violet, 'paldea-form-25', 'Paldea Pokedex: displayed form (0 to 7, 9)', 8, 9],
+	[violet, 'paldea-gender-25', 'Paldea Pokedex: displayed gender (0 = male, 1 = female)', 2, 0],
+	[za, 'za-form-25', undefined, 1, undefined],
+	[za, 'za-gender-25', 'Displayed gender (1 = male, 2 = female)', 0, 2]
+] as const)
+	test(`Displayed values the species does not have are rejected: ${file} ${key}`, async () => {
+		const save = await open(file);
+		const before = save.dex.fields.find((f) => f.key === key);
+		expect(before?.label).toBe(label);
+		expect((await save.apply({ kind: 'field', field: key, value: bad })).ok).toBe(false);
+		expect((await save.reread()).fields.find((f) => f.key === key)).toEqual(before);
+		if (good === undefined) return;
+		const result = await save.apply({ kind: 'field', field: key, value: good });
+		expect(result.ok && result.value.mutated).toBe(true);
+	}, 60_000);
+
+test('Seen genders cover every form, not only the first', async () => {
+	for (const file of [violet, za]) {
+		const { labels } = await open(file);
+		for (const id of [678, 876])
+			expect(labels(id)).toEqual(expect.arrayContaining(['Seen: male', 'Seen: female']));
+	}
+});
