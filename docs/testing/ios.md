@@ -39,4 +39,4 @@ PKSX_IOS_SIMULATOR=YOUR-SIMULATOR-UDID pnpm test:ios
 ```
 
 The runner boots and shuts down a simulator when needed. CI runs the same script on
-the `macos-26` runner after syncing the downloaded web build.
+the `xcode-27` runner after syncing the downloaded web build.
