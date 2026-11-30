@@ -81,7 +81,7 @@ Earlier results that apply:
 
 ## Requirements to enable a game
 
-A game stays disabled until its adapter issue records all of these:
+A game stays disabled until the adapter issue records all of these for that game:
 
 1. One completed retail exchange through the PKSX workflow in a production build, with a row in the format of "Verified combination".
 2. The console keeps the result after save, close and reopen. PKSX keeps one record after reload.
@@ -91,7 +91,7 @@ A game stays disabled until its adapter issue records all of these:
 6. A statement that PKHeX.Core 26.5.5 handles the format, or the pin update that fixes it. pokeldn tested 26.8.26.
 7. Redacted evidence and the steps to repeat it.
 
-Create one scoped adapter issue for each game before work starts, in this order:
+One adapter issue covers all of these games. Port each adapter from pokeldn, in this order:
 
 | Order | Game                             | Format | pokeldn v0.4.0 entry points       | Wire notes                     |
 | ----- | -------------------------------- | ------ | --------------------------------- | ------------------------------ |
@@ -101,7 +101,7 @@ Create one scoped adapter issue for each game before work starts, in this order:
 | 4     | Legends: Arceus                  | PA8    | `pla_host.py`, `pla_join.py`      |                                |
 | 5     | Let's Go Pikachu, Let's Go Eevee | PB7    | `lgpe_host.py`, `lgpe_join.py`    | Sends the first 232 bytes      |
 
-Each issue covers the Engine part (prepare and parse the native format), the trade worker adapter, the PKHeX.Core pin check and one real trade on the test Switch 2.
+For each game, the work is the Engine part (prepare and parse the native format), the trade worker adapter, the PKHeX.Core pin check and one real trade on the test Switch 2.
 
 ## Setup
 
