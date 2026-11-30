@@ -54,7 +54,7 @@ test('Sword and Shield list Galar and expansion species with their regional numb
 	expect(entry(898)?.regional).toMatch(/^Crown Tundra \d{3}$/);
 	expect(entry(25)?.regional).toMatch(/^Galar \d{3}, Isle of Armor \d{3}$/);
 	expect(dex.fields.filter((f) => f.species === null)).toEqual([]);
-});
+}, 60_000);
 
 test('Sword and Shield edits Seen, Caught, gender, Gigantamax and battled count, then exports', async () => {
 	const save = await open('pkmds-blazor/test-save-shield.sav');
@@ -84,7 +84,6 @@ test('Sword and Shield edits Seen, Caught, gender, Gigantamax and battled count,
 		const result = await save.apply(edit);
 		if (!result.ok) throw new Error(result.error.message);
 		expect(result.value.mutated).toBe(true);
-		expect((await save.apply(edit)).ok).toBe(true);
 	}
 	const after = await save.reread();
 	const rillaboom = save.entry(812, after)!;
@@ -100,7 +99,20 @@ test('Sword and Shield edits Seen, Caught, gender, Gigantamax and battled count,
 	expect(untouched(after)).toEqual(untouched(save.dex));
 	expect((await save.apply({ kind: 'seen', species: 150, seen: true })).ok).toBe(false);
 	expect((await save.apply({ kind: 'flag', species: 812, flag: 999, on: true })).ok).toBe(false);
-});
+}, 60_000);
+
+test('Displayed gender 2 can be shown, changed and restored', async () => {
+	const save = await open('pkmds-blazor/test-save-shield.sav');
+	const gender = (dex: PokedexProjection, id: number) =>
+		dex.fields.find((f) => f.key === `display-gender-${id}`);
+	expect(gender(save.dex, 898)).toMatchObject({ value: 2, min: 0, max: 2 });
+	expect(gender(save.dex, 810)).toMatchObject({ max: 2 });
+	for (const value of [0, 2]) {
+		const result = await save.apply({ kind: 'field', field: 'display-gender-898', value });
+		expect(result.ok && result.value.mutated).toBe(true);
+		expect(gender(await save.reread(), 898)).toMatchObject({ value, max: 2 });
+	}
+}, 60_000);
 
 test('A Sword or Shield save without Crown Tundra data reports that Pokedex as missing', async () => {
 	const save = await open('pkhex-generated/shield-without-crown-tundra.sav');

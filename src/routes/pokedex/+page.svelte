@@ -982,18 +982,14 @@
 
 	.regional,
 	.regions {
-		overflow: hidden;
 		font-size: var(--pksx-type-label);
 		color: var(--pksx-color-text-secondary);
-		text-overflow: ellipsis;
-		white-space: nowrap;
 	}
 
 	.regions {
 		display: flex;
 		flex-wrap: wrap;
 		gap: 0 var(--pksx-space-2);
-		white-space: normal;
 	}
 
 	.regions .missing {

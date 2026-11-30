@@ -64,7 +64,9 @@ test('Sword and Shield Pokedex shows regional state and edits species values', a
 	const values = page.getByRole('button', { name: 'Rillaboom values', exact: true });
 	await values.click();
 	await page.keyboard.press('ArrowDown');
-	await expect(page.getByLabel('Displayed gender (0 = male, 1 = female)')).toBeFocused();
+	await expect(
+		page.getByLabel('Displayed gender (0 = male, 1 = female, 2 = genderless)')
+	).toBeFocused();
 	const battled = page.getByLabel('Times battled');
 	await battled.fill('7');
 	await battled.press('Enter');
@@ -96,3 +98,43 @@ test('Sword and Shield Pokedex shows regional state and edits species values', a
 	if (!exported) throw new Error('Missing export');
 	expect(await readFile(exported)).not.toEqual(await readFile(fixture));
 });
+
+for (const viewport of [
+	{ width: 360, height: 640 },
+	{ width: 640, height: 360 }
+]) {
+	test(`Regional numbers stay readable at ${viewport.width}x${viewport.height}`, async ({
+		page
+	}) => {
+		await page.setViewportSize(viewport);
+		await loadRoute(page, '/');
+		await page
+			.getByLabel('Import Save File')
+			.setInputFiles(path.resolve('test-fixtures/save-files/pkmds-blazor/test-save-shield.sav'));
+		await expect(page.getByText(/imported and made active/)).toBeVisible({ timeout: 90_000 });
+		await choose(page, 'Pokedex');
+		await expect(page.locator('.regional')).toHaveCount(584);
+		const unreadable = await page.locator('.regional').evaluateAll((labels) =>
+			labels
+				.filter((label) => {
+					const range = document.createRange();
+					range.selectNodeContents(label);
+					const text = range.getBoundingClientRect();
+					const row = label.closest('.species-row')!;
+					return (
+						[...row.querySelectorAll('.flag, .values-toggle, .name')]
+							.map((control) => control.getBoundingClientRect())
+							.some(
+								(box) =>
+									text.left < box.right - 1 &&
+									text.right > box.left + 1 &&
+									text.top < box.bottom - 1 &&
+									text.bottom > box.top + 1
+							) || label.scrollWidth > label.clientWidth
+					);
+				})
+				.map((label) => label.textContent)
+		);
+		expect(unreadable).toEqual([]);
+	});
+}

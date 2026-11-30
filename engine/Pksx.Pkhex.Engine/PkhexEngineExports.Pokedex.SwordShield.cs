@@ -97,8 +97,8 @@ internal static class SwordShieldPokedex
             if (forms > 1 || form != 0)
                 yield return new($"display-form-{species}", $"Displayed form (0 to {forms - 1})", form, 0, Math.Max(forms - 1, form), species);
             var gender = dex.GetGenderDisplayed(species);
-            if (info.IsDualGender || gender != 0)
-                yield return new($"display-gender-{species}", "Displayed gender (0 = male, 1 = female)", gender, 0, Math.Max(1, gender), species);
+            // PKHeX offers all three values for every species.
+            yield return new($"display-gender-{species}", "Displayed gender (0 = male, 1 = female, 2 = genderless)", gender, 0, Math.Max(2, gender), species);
             yield return new($"battled-{species}", "Times battled", dex.GetBattledCount(species), 0, uint.MaxValue, species);
         }
     }
