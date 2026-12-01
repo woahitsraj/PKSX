@@ -4,7 +4,7 @@ namespace Pksx.Pkhex.Engine;
 
 public readonly record struct PokedexFlag(string Label, bool On, Action<bool> Set);
 
-// PKHeX gives Generations 4, 5 and 7 no save-level Seen or Caught setters, so these call each Pokedex block.
+// PKHeX gives Generations 4, 5, 7 and Let's Go no save-level Seen or Caught setters, so these call each Pokedex block.
 internal static class PokedexFlags
 {
     private const byte None = Zukan4.FORM_NONE;
@@ -68,6 +68,9 @@ internal static class PokedexFlags
             case SAV8BS bdsp:
                 BrilliantDiamondShiningPearlPokedex.SetSeen(bdsp, species, seen);
                 break;
+            case SAV7b gg:
+                LetsGoPokedex.SetSeen(gg, species, seen);
+                break;
             default:
                 save.SetSeen(species, seen);
                 break;
@@ -80,8 +83,11 @@ internal static class PokedexFlags
         else if (save is SAV5 s5) s5.Zukan.SetCaught(species, caught);
         else if (save is SAV7 s7) s7.Zukan.SetCaught(species, caught);
         else if (save is SAV8BS bdsp) BrilliantDiamondShiningPearlPokedex.SetCaught(bdsp, species, caught);
+        else if (save is SAV7b gg) gg.Zukan.SetCaught(species, caught);
         else save.SetCaught(species, caught);
     }
+
+    public static bool InDex(SaveFile save, int species) => save is not SAV7b || LetsGoPokedex.InDex(species);
 
     public static List<PokedexFlag> Of(SaveFile save, ushort species) => save switch
     {
@@ -90,6 +96,7 @@ internal static class PokedexFlags
         SAV6 when Dex6(save) is { } d6 => Gen6(save, d6, species),
         SAV7 s7 => Gen7(s7, species),
         SAV8BS bdsp => BrilliantDiamondShiningPearlPokedex.Flags(bdsp, species),
+        SAV7b gg => LetsGoPokedex.Flags(gg, species),
         _ => [],
     };
 

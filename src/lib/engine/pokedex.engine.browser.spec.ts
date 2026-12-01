@@ -4,7 +4,7 @@ import type { PokedexEdit } from './types';
 
 const enginePromise = createPkhexEngine();
 
-const fixtures = import.meta.glob('../../../test-fixtures/save-files/**/*.{sav,gci}', {
+const fixtures = import.meta.glob('../../../test-fixtures/save-files/**/*.{sav,gci,bin}', {
 	query: '?url',
 	import: 'default',
 	eager: true
@@ -405,6 +405,178 @@ test.each([
 			else for (const label of seen()) await dex.flag(25, label, false);
 			expect([seen(), dex.caught(25)]).toEqual([[], false]);
 		}
+	},
+	60_000
+);
+
+// Let's Go is not a main-series Generation 7 save: Kanto plus Meltan and Melmetal, and size records.
+for (const file of [
+	'pkmds-blazor/pokemon-lets-go-pikachu.bin',
+	'raj-pokemon-save-backups/switch/pokemon-lets-go-eevee-2025-03-24-savedata.bin'
+]) {
+	test(`Let's Go Pokedex: ${file}`, async () => {
+		const url = fixtures[`../../../test-fixtures/save-files/${file}`];
+		if (typeof url !== 'string') throw new Error(`Missing ${file}`);
+		let bytes: Uint8Array = new Uint8Array(await (await fetch(url)).arrayBuffer());
+		const engine = await enginePromise;
+		const load = async (from: Uint8Array) => {
+			const loaded = await engine.loadSaveWorkspace(from, file, 0);
+			if (!loaded.ok) throw new Error(loaded.error.message);
+			const dex = loaded.value.saveFile?.pokedex;
+			if (dex?.status !== 'available') throw new Error('Pokedex unavailable');
+			return dex;
+		};
+		const apply = async (edit: PokedexEdit, mutated = true) => {
+			const result = await engine.applySaveFileEditOperation(bytes, file, { pokedex: edit }, 0);
+			if (!result.ok) throw new Error(result.error.message);
+			expect(result.value.mutated).toBe(mutated);
+			bytes = result.value.bytes;
+		};
+		const dex = await load(bytes);
+		const ids = dex.species.map((s) => s.id);
+		expect(ids).toEqual([...Array.from({ length: 151 }, (_, i) => i + 1), 808, 809]);
+		const labels = (id: number) => {
+			const set = dex.species.find((s) => s.id === id)?.flagSet;
+			return typeof set === 'number' ? (dex.flagSets?.[set] ?? []) : [];
+		};
+		// No main-series switches such as National Pokedex, opening species or Spinda.
+		expect(dex.fields.filter((f) => f.species === null)).toEqual([]);
+		expect(labels(25)).toContain('Seen: shiny female');
+		expect(labels(25)).toContain('Language: Chinese (traditional)');
+		expect(labels(19)).toContain('Displayed: female (Alola)');
+		expect(labels(6)).toContain('Tallest record flag (Mega X)');
+		expect(labels(129).filter((label) => /Alola|Mega/.test(label))).toEqual([]);
+		for (const id of [152, 807]) {
+			const rejected = await engine.applySaveFileEditOperation(
+				bytes,
+				file,
+				{ pokedex: { kind: 'seen', species: id, seen: true } },
+				0
+			);
+			expect(rejected.ok).toBe(false);
+		}
+		// Size records exist only in the Let's Go block; main-series Generation 7 has no such storage.
+		const height = dex.fields.find((f) => f.key === 'tallest-height-24');
+		expect(height).toMatchObject({ species: 25, min: 0, max: 255 });
+		const pikachu = dex.species.find((s) => s.id === 25);
+		const flag = labels(25).indexOf('Seen: female');
+		const recordFlag = labels(25).indexOf('Heaviest record flag');
+		const value = height?.value === 200 ? 100 : 200;
+		const seenFemale = pikachu?.flags?.[flag] !== '1';
+		const flagged = pikachu?.flags?.[recordFlag] !== '1';
+		await apply({ kind: 'field', field: 'tallest-height-24', value });
+		await apply({ kind: 'flag', species: 25, flag, on: seenFemale });
+		await apply({ kind: 'flag', species: 25, flag: recordFlag, on: flagged });
+		await apply(
+			{ kind: 'all-caught' },
+			dex.species.some((s) => !s.caught)
+		);
+		const exported = await engine.serializeSave(bytes, file);
+		if (!exported.ok) throw new Error(exported.error.message);
+		const reread = await load(
+			Uint8Array.from(atob(exported.value.bytesBase64), (c) => c.charCodeAt(0))
+		);
+		expect(reread.fields.find((f) => f.key === 'tallest-height-24')?.value).toBe(value);
+		const after = reread.species.find((s) => s.id === 25)?.flags;
+		expect([after?.[flag], after?.[recordFlag]]).toEqual([
+			seenFemale ? '1' : '0',
+			flagged ? '1' : '0'
+		]);
+		expect(reread.species.filter((s) => !s.caught).map((s) => s.id)).toEqual([]);
+		// Other species keep their imported flags.
+		expect(reread.species.filter((s) => s.id !== 25).map((s) => s.flags)).toEqual(
+			dex.species.filter((s) => s.id !== 25).map((s) => s.flags)
+		);
+	}, 60_000);
+}
+
+const letsGoFile = 'raj-pokemon-save-backups/switch/pokemon-lets-go-eevee-2025-03-24-savedata.bin';
+
+async function openLetsGo() {
+	const url = fixtures[`../../../test-fixtures/save-files/${letsGoFile}`];
+	if (typeof url !== 'string') throw new Error(`Missing ${letsGoFile}`);
+	let bytes: Uint8Array = new Uint8Array(await (await fetch(url)).arrayBuffer());
+	const engine = await enginePromise;
+	const load = async () => {
+		const loaded = await engine.loadSaveWorkspace(bytes, letsGoFile, 0);
+		const dex = loaded.ok ? loaded.value.saveFile?.pokedex : null;
+		if (!dex) throw new Error('Pokedex unavailable');
+		return dex;
+	};
+	const labels = async (id: number) => {
+		const dex = await load();
+		return dex.flagSets?.[dex.species.find((s) => s.id === id)?.flagSet ?? -1] ?? [];
+	};
+	return {
+		load,
+		labels,
+		on: async (id: number) => {
+			const flags = (await load()).species.find((s) => s.id === id)?.flags;
+			return (await labels(id)).filter(
+				(label, i) => /^(Seen|Disp)/.test(label) && flags?.[i] === '1'
+			);
+		},
+		apply: async (edit: PokedexEdit) => {
+			const result = await engine.applySaveFileEditOperation(
+				bytes,
+				letsGoFile,
+				{ pokedex: edit },
+				0
+			);
+			if (!result.ok) throw new Error(result.error.message);
+			bytes = result.value.bytes;
+		}
+	};
+}
+
+test("Let's Go lists only the forms that the game stores", async () => {
+	const { load, labels } = await openLetsGo();
+	const forms = new Map<string, number[]>();
+	for (const { id } of (await load()).species)
+		for (const label of await labels(id)) {
+			const form = /^(?:Seen|Displayed): .* \((.*)\)$/.exec(label)?.[1];
+			if (form) forms.set(form, [...new Set([...(forms.get(form) ?? []), id])]);
+		}
+	expect([...forms.keys()].sort()).toEqual(['Alola', 'Mega', 'Mega X', 'Mega Y']);
+	expect(forms.get('Alola')).toEqual([
+		19, 20, 26, 27, 28, 37, 38, 50, 51, 52, 53, 74, 75, 76, 88, 89, 103, 105
+	]);
+	expect(forms.get('Mega X')).toEqual([6, 150]);
+}, 60_000);
+
+test("Let's Go Seen off clears Caught and every Displayed flag", async () => {
+	const { load, labels, on, apply } = await openLetsGo();
+	const alola = (await labels(20)).indexOf('Seen: female (Alola)');
+	await apply({ kind: 'seen', species: 20, seen: true });
+	await apply({ kind: 'caught', species: 20, caught: true });
+	await apply({ kind: 'flag', species: 20, flag: alola, on: true });
+	expect(await on(20)).toContain('Displayed: female (Alola)');
+	await apply({ kind: 'seen', species: 20, seen: false });
+	expect((await load()).species.find((s) => s.id === 20)).toMatchObject({
+		seen: false,
+		caught: false
+	});
+	expect(await on(20)).toEqual([]);
+}, 60_000);
+
+test.each(['', ' (Alola)'])(
+	"Let's Go displays one Seen variant: Raticate%s",
+	async (form) => {
+		const { labels, on, apply } = await openLetsGo();
+		const all = await labels(20);
+		const set = async (label: string, value: boolean) =>
+			apply({ kind: 'flag', species: 20, flag: all.indexOf(label + form), on: value });
+		const named = (...list: string[]) => list.map((label) => label + form);
+		await set('Seen: female', true);
+		expect(await on(20)).toEqual(named('Seen: female', 'Displayed: female'));
+		await set('Displayed: shiny female', true);
+		expect(await on(20)).toEqual(
+			named('Seen: female', 'Seen: shiny female', 'Displayed: shiny female')
+		);
+		await set('Seen: shiny female', false);
+		expect(await on(20)).toEqual(named('Seen: female', 'Displayed: female'));
+		await set('Seen: female', false);
+		expect(await on(20)).toEqual([]);
 	},
 	60_000
 );
