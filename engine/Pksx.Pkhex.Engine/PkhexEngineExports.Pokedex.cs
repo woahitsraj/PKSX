@@ -1,10 +1,11 @@
 using System.Buffers.Binary;
+using System.Text.Json.Serialization;
 using PKHeX.Core;
 
 namespace Pksx.Pkhex.Engine;
 
 public sealed record PokedexSpecies(int Id, string Name, bool Seen, bool Caught, int? FlagSet = null, string? Flags = null);
-public sealed record PokedexField(string Key, string Label, long Value, long Min, long Max, int? Species = null);
+public sealed record PokedexField(string Key, string Label, long Value, long Min, long Max, int? Species = null, [property: JsonIgnore] IReadOnlyList<int>? Values = null);
 public sealed record PokedexEdit(string Kind, int? Species, bool? Seen, bool? Caught, string? Field, long? Value, int? Flag = null, bool? On = null);
 // FlagSets holds each distinct list of flag labels once; a species names its list and packs its values as 0 and 1.
 public sealed record PokedexProjection(string Status, string? Reason, List<PokedexSpecies> Species, List<PokedexField> Fields, List<string[]>? FlagSets = null)
@@ -16,8 +17,10 @@ public sealed record PokedexProjection(string Status, string? Reason, List<Poked
     {
         if (!save.HasPokeDex)
             return new("unavailable", "This Save File format has no Pokedex.", [], []);
-        if (save is not (SAV1 or SAV2 or SAV3 or SAV4 or SAV5 or SAV6XY or SAV6AO or SAV7SM or SAV7USUM or SAV7b or SAV8BS))
-            return new("unavailable", "Pokedex editing currently supports Generations 1 through 7 handheld Save Files, Let's Go, and Brilliant Diamond and Shining Pearl.", [], []);
+        if (save is not (SAV1 or SAV2 or SAV3 or SAV4 or SAV5 or SAV6XY or SAV6AO or SAV7SM or SAV7USUM or SAV7b or SAV8BS or SAV9SV or SAV9ZA))
+            return new("unavailable", "Pokedex editing currently supports Generations 1 through 7 handheld Save Files, Let's Go, Brilliant Diamond and Shining Pearl, Scarlet and Violet, and Legends: Z-A.", [], []);
+        if (save is SAV9SV old && !ScarletVioletPokedex.Supported(old))
+            return new("unavailable", ScarletVioletPokedex.OldLayout, [], []);
         List<string[]> flagSets = [];
         Dictionary<string, int> flagSetIds = [];
         var species = Enumerable.Range(1, save.MaxSpeciesID).Where(id => PokedexFlags.InDex(save, id)).Select(id =>
@@ -93,6 +96,10 @@ public sealed record PokedexProjection(string Status, string? Reason, List<Poked
             fields.AddRange(BrilliantDiamondShiningPearlPokedex.Fields(bdsp));
         if (save is SAV7b gg)
             fields.AddRange(LetsGoPokedex.Fields(gg));
+        if (save is SAV9SV sv)
+            fields.AddRange(ScarletVioletPokedex.Fields(sv));
+        if (save is SAV9ZA za)
+            fields.AddRange(LegendsZAPokedex.Fields(za));
         return new("available", null, species, fields, flagSets.Count == 0 ? null : flagSets);
     }
 }
@@ -152,6 +159,8 @@ public static partial class PkhexEngineExports
             return SlotMutationResult.Fail("invalid-save-file-edit", "Choose a supported Pokedex field and a value in its range.");
         if (value == field.Value)
             return SlotMutationResult.Success(false);
+        if (field.Values is { } values && !values.Contains((int)value))
+            return SlotMutationResult.Fail("invalid-save-file-edit", $"Choose a value for {field.Label}.");
         switch (save, field.Key)
         {
             case (SAV2 s2, "unown-first"): s2.UnownFirstSeen = (int)value; break;
@@ -180,6 +189,8 @@ public static partial class PkhexEngineExports
             case (SAV6, "spinda-pid"): PokedexFlags.Dex6(save)!.Spinda = (uint)value; break;
             case (SAV8BS bdsp, _): BrilliantDiamondShiningPearlPokedex.SetField(bdsp, field, value); break;
             case (SAV7b gg, _): LetsGoPokedex.SetField(gg, field.Key, value); break;
+            case (SAV9SV sv, _): ScarletVioletPokedex.SetField(sv, field, value); break;
+            case (SAV9ZA za, _): LegendsZAPokedex.SetField(za, field, value); break;
         }
         return SlotMutationResult.Success(value != field.Value);
     }
