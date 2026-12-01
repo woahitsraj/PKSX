@@ -262,7 +262,7 @@ jobs:
     name: iOS build
     needs:
       - web-build
-    runs-on: macos-26
+    runs-on: xcode-27
 
     steps:
       - name: Check out repository
@@ -672,7 +672,7 @@ jobs:
       - svelte-checks
       - ios-build
       - release-gate
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 45
     concurrency:
       group: testflight-release
