@@ -65,6 +65,9 @@ internal static class PokedexFlags
                 break;
             case SAV7:
                 break;
+            case SAV8BS bdsp:
+                BrilliantDiamondShiningPearlPokedex.SetSeen(bdsp, species, seen);
+                break;
             default:
                 save.SetSeen(species, seen);
                 break;
@@ -76,6 +79,7 @@ internal static class PokedexFlags
         if (save is SAV4 s4) s4.Dex.SetCaught(species, caught);
         else if (save is SAV5 s5) s5.Zukan.SetCaught(species, caught);
         else if (save is SAV7 s7) s7.Zukan.SetCaught(species, caught);
+        else if (save is SAV8BS bdsp) BrilliantDiamondShiningPearlPokedex.SetCaught(bdsp, species, caught);
         else save.SetCaught(species, caught);
     }
 
@@ -85,6 +89,7 @@ internal static class PokedexFlags
         SAV5 s5 => Gen5(s5, species),
         SAV6 when Dex6(save) is { } d6 => Gen6(save, d6, species),
         SAV7 s7 => Gen7(s7, species),
+        SAV8BS bdsp => BrilliantDiamondShiningPearlPokedex.Flags(bdsp, species),
         _ => [],
     };
 
