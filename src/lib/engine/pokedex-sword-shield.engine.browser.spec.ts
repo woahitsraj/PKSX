@@ -114,6 +114,19 @@ test('Displayed gender 2 can be shown, changed and restored', async () => {
 	}
 }, 60_000);
 
+test('Displayed form shows for every species and keeps its range', async () => {
+	const save = await open('pkmds-blazor/test-save-shield.sav');
+	const forms = (dex: PokedexProjection) =>
+		dex.fields.filter((f) => f.key.startsWith('display-form-'));
+	const grookey = (dex: PokedexProjection) => forms(dex).find((f) => f.species === 810);
+	expect(forms(save.dex).map((f) => f.species)).toEqual(save.dex.species.map((s) => s.id));
+	for (const value of [1, 0]) {
+		const result = await save.apply({ kind: 'field', field: 'display-form-810', value });
+		expect(result.ok && result.value.mutated).toBe(true);
+		expect(grookey(await save.reread())).toMatchObject({ value, min: 0, max: 100 });
+	}
+}, 60_000);
+
 test('A Sword or Shield save without Crown Tundra data reports that Pokedex as missing', async () => {
 	const save = await open('pkhex-generated/shield-without-crown-tundra.sav');
 	expect(save.dex.regions?.[2]).toEqual({

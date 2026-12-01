@@ -64,9 +64,7 @@ test('Sword and Shield Pokedex shows regional state and edits species values', a
 	const values = page.getByRole('button', { name: 'Rillaboom values', exact: true });
 	await values.click();
 	await page.keyboard.press('ArrowDown');
-	await expect(
-		page.getByLabel('Displayed gender (0 = male, 1 = female, 2 = genderless)')
-	).toBeFocused();
+	await expect(page.getByLabel('Displayed form (species uses 0)')).toBeFocused();
 	const battled = page.getByLabel('Times battled');
 	await battled.fill('7');
 	await battled.press('Enter');

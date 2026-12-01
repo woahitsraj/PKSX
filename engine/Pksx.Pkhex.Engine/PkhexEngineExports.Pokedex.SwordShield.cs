@@ -94,8 +94,8 @@ internal static class SwordShieldPokedex
             var info = save.Personal[species];
             var form = dex.GetFormDisplayed(species);
             var forms = species == (int)Species.Alcremie ? Decorations.Length * info.FormCount : info.FormCount;
-            if (forms > 1 || form != 0)
-                yield return new($"display-form-{species}", $"Displayed form (0 to {forms - 1})", form, 0, Math.Max(forms - 1, form), species);
+            // PKHeX offers 0 to 100 for every species.
+            yield return new($"display-form-{species}", forms > 1 ? $"Displayed form (species uses 0 to {forms - 1})" : "Displayed form (species uses 0)", form, 0, Math.Max(100, form), species);
             var gender = dex.GetGenderDisplayed(species);
             // PKHeX offers all three values for every species.
             yield return new($"display-gender-{species}", "Displayed gender (0 = male, 1 = female, 2 = genderless)", gender, 0, Math.Max(2, gender), species);
