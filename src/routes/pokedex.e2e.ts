@@ -443,7 +443,8 @@ async function openFixture(page: Page, file: string) {
 
 for (const [file, cleared] of [
 	['pkmds-blazor/pokemon-alpha-sapphire.sav', 'Times seen'],
-	['pkmds-blazor/pokemon-y.sav', 'Caught in an earlier generation']
+	['pkmds-blazor/pokemon-y.sav', 'Caught in an earlier generation'],
+	['pkmds-blazor/pokemon-sun.sav', 'Caught']
 ] as const) {
 	test(`Seen off names what it also clears: ${cleared}`, async ({ page }) => {
 		await openFixture(page, file);
@@ -452,9 +453,13 @@ for (const [file, cleared] of [
 		await search.fill('seen');
 		await expect(page.getByText('No matching species.')).toBeVisible();
 		await search.fill('Pikachu');
+		if (cleared === 'Caught') {
+			const caught = page.getByRole('button', { name: 'Pikachu Caught', exact: true });
+			await expect(caught).toHaveAttribute('aria-pressed', 'true');
+		}
 		await page.getByRole('button', { name: 'Pikachu Seen', exact: true }).click();
 		await expect(
-			page.getByText(new RegExp(`Pikachu Seen off also cleared: .*${cleared}`))
+			page.getByText(new RegExp(`Pikachu Seen off also cleared: (.*, )?${cleared}[,.]`))
 		).toBeVisible({ timeout: 90_000 });
 	});
 }

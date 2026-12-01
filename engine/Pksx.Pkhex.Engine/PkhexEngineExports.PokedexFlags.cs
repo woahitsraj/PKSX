@@ -18,6 +18,8 @@ internal static class PokedexFlags
     public static void SetSeen(SaveFile save, ushort species, bool seen)
     {
         var female = save.Personal[species].OnlyFemale;
+        // PKSX rule: a species that is not Seen cannot be Caught. The PKHeX editors keep Caught.
+        if (!seen && save is (SAV6 or SAV7)) SetCaught(save, species, false);
         switch (save)
         {
             case SAV4 s4:
@@ -184,7 +186,7 @@ internal static class PokedexFlags
     private static List<PokedexFlag> Gen6(SaveFile save, Zukan6 dex, ushort species)
     {
         List<PokedexFlag> flags = [];
-        AddRegions(flags, "", save.Personal[species].Gender, region => dex.GetSeen(species, region), (region, on) => dex.SetSeen(species, region, on), region => dex.GetDisplayed(species, region), (region, on) => dex.SetDisplayed(species, region, on));
+        AddRegions(flags, "", save.Personal[species].Gender, region => dex.GetSeen(species, region), (region, on) => dex.SetSeen(species, region, on), region => dex.GetDisplayed(species, region), (region, on) => dex.SetDisplayed(species, region, on), () => dex.SetCaught(species, false));
         if (dex is Zukan6XY xy && species <= (int)Species.Genesect)
             flags.Add(new("Caught in an earlier generation", xy.GetForeignFlag(species), on => xy.SetForeignFlag(species, on)));
         for (var language = 0; language < Languages5.Length; language++)
@@ -203,7 +205,7 @@ internal static class PokedexFlags
         var dex = save.Zukan;
         List<PokedexFlag> flags = [];
         var index = species - 1;
-        AddRegions(flags, "", dex.GetBaseSpeciesGenderValue(index), region => dex.GetSeen(species, region), (region, on) => dex.SetSeen(species, region, on), region => dex.GetDisplayed(index, region), (region, on) => dex.SetDisplayed(index, region, on));
+        AddRegions(flags, "", dex.GetBaseSpeciesGenderValue(index), region => dex.GetSeen(species, region), (region, on) => dex.SetSeen(species, region, on), region => dex.GetDisplayed(index, region), (region, on) => dex.SetDisplayed(index, region, on), () => dex.SetCaught(species, false));
         for (var language = 0; language < Languages7.Length; language++)
         {
             var lang = language;
@@ -222,7 +224,7 @@ internal static class PokedexFlags
         return flags;
     }
 
-    private static void AddRegions(List<PokedexFlag> flags, string suffix, byte gender, Func<int, bool> seen, Action<int, bool> setSeen, Func<int, bool> displayed, Action<int, bool> setDisplayed)
+    private static void AddRegions(List<PokedexFlag> flags, string suffix, byte gender, Func<int, bool> seen, Action<int, bool> setSeen, Func<int, bool> displayed, Action<int, bool> setDisplayed, Action? clearCaught = null)
     {
         var male = gender != PersonalInfo.RatioMagicFemale;
         var female = gender is not (PersonalInfo.RatioMagicMale or PersonalInfo.RatioMagicGenderless);
@@ -237,9 +239,11 @@ internal static class PokedexFlags
                     {
                         if (isShown) setDisplayed(r, value);
                         else setSeen(r, value);
+                        if (isShown || value || Enumerable.Range(0, 4).Any(seen))
+                            return;
                         // PKHeX's editors clear Displayed with the last Seen flag.
-                        if (!isShown && !value && !Enumerable.Range(0, 4).Any(seen))
-                            for (var i = 0; i < 4; i++) setDisplayed(i, false);
+                        for (var i = 0; i < 4; i++) setDisplayed(i, false);
+                        clearCaught?.Invoke();
                     }));
             }
         }

@@ -204,11 +204,24 @@
 		const entry = all.find((s) => s.id === id);
 		if (!entry) return [];
 		return [
+			...(entry.caught ? [{ label: 'Caught' }] : []),
 			...fieldsOf(id).filter((f) => f.value !== 0),
 			...flagsOf(entry)
 				.filter((label, i) => entry.flags?.[i] === '1' && !label.startsWith('Seen: '))
 				.map((label) => ({ label }))
 		].map((f) => f.label);
+	}
+
+	// The species that this edit turns a Seen state off for.
+	function unseenSpecies(edit: PokedexEdit) {
+		if (edit.kind !== 'seen' && edit.kind !== 'flag') return;
+		const entry = all.find((s) => s.id === edit.species);
+		if (!entry) return;
+		const off =
+			edit.kind === 'seen'
+				? !edit.seen
+				: !edit.on && flagsOf(entry)[edit.flag]?.startsWith('Seen: ');
+		return off ? entry : undefined;
 	}
 
 	async function apply(key: string, edit: PokedexEdit) {
@@ -217,7 +230,8 @@
 		const origin = coordinator.openWorkspace(workspace, getCachedActiveWorkspaceBox());
 		pendingKey = key;
 		fieldErrors = {};
-		const before = edit.kind === 'seen' && !edit.seen ? savedState(edit.species) : [];
+		const unseen = unseenSpecies(edit);
+		const before = unseen ? savedState(unseen.id) : [];
 		let failure = '';
 		try {
 			const result = await coordinator.enqueueEdit(origin, {
@@ -226,11 +240,11 @@
 			});
 			if (!mounted) return;
 			if (result.workspace) acceptWorkspace(result.workspace);
-			if (result.ok && edit.kind === 'seen' && before.length) {
-				const kept = savedState(edit.species);
+			if (result.ok && unseen) {
+				const kept = savedState(unseen.id);
 				const cleared = before.filter((label) => !kept.includes(label));
-				const name = all.find((s) => s.id === edit.species)?.name;
-				if (cleared.length) toast.success(`${name} Seen off also cleared: ${cleared.join(', ')}.`);
+				if (cleared.length)
+					toast.success(`${unseen.name} Seen off also cleared: ${cleared.join(', ')}.`);
 			}
 			if (!result.ok) failure = result.message;
 		} catch (error) {

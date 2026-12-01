@@ -306,6 +306,7 @@ async function openDex(file: string) {
 	return {
 		labels,
 		on: (id: number) => labels(id).filter((_, i) => dex?.species[id - 1].flags?.[i] === '1'),
+		caught: (id: number) => dex?.species[id - 1].caught,
 		field: (key: string) => dex?.fields.find((f) => f.key === key),
 		bytes: () => bytes,
 		async edit(pokedex: PokedexEdit) {
@@ -382,6 +383,28 @@ test.each([
 		if (!reread.ok) throw new Error(reread.error.message);
 		const fields = reread.value.saveFile?.pokedex?.fields ?? [];
 		expect(fields.filter((f) => f.species === 327).map((f) => f.value)).toEqual(values);
+	},
+	60_000
+);
+
+test.each([
+	'bl1ndbeholder-pokemon-saves/x/011020252224.sav',
+	'pkmds-blazor/pokemon-alpha-sapphire.sav',
+	'pkmds-blazor/pokemon-sun.sav',
+	'bl1ndbeholder-pokemon-saves/ultra-sun/011020252224.sav'
+])(
+	'Seen off also clears Caught: %s',
+	async (file) => {
+		const dex = await openDex(file);
+		const seen = () => dex.on(25).filter((label) => /^Seen: [^(]*$/.test(label));
+		for (const last of ['species', 'flag']) {
+			await dex.edit({ kind: 'seen', species: 25, seen: true });
+			await dex.edit({ kind: 'caught', species: 25, caught: true });
+			expect([seen().length > 0, dex.caught(25)]).toEqual([true, true]);
+			if (last === 'species') await dex.edit({ kind: 'seen', species: 25, seen: false });
+			else for (const label of seen()) await dex.flag(25, label, false);
+			expect([seen(), dex.caught(25)]).toEqual([[], false]);
+		}
 	},
 	60_000
 );
