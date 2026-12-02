@@ -77,6 +77,9 @@ internal static class PokedexFlags
             case SAV9ZA za:
                 LegendsZAPokedex.SetSeen(za, species, seen);
                 break;
+            case SAV8SWSH swsh:
+                SwordShieldPokedex.SetSeen(swsh, species, seen);
+                break;
             default:
                 save.SetSeen(species, seen);
                 break;
@@ -92,12 +95,14 @@ internal static class PokedexFlags
         else if (save is SAV7b gg) gg.Zukan.SetCaught(species, caught);
         else if (save is SAV9SV sv) ScarletVioletPokedex.SetCaught(sv, species, caught);
         else if (save is SAV9ZA za) LegendsZAPokedex.SetCaught(za, species, caught);
+        else if (save is SAV8SWSH swsh) swsh.Zukan.SetCaught(species, caught);
         else save.SetCaught(species, caught);
     }
 
     public static bool InDex(SaveFile save, int species) => save switch
     {
         SAV7b => LetsGoPokedex.InDex(species),
+        SAV8SWSH swsh => SwordShieldPokedex.InDex(swsh, species),
         SAV9SV sv => ScarletVioletPokedex.InDex(sv, species),
         SAV9ZA za => LegendsZAPokedex.InDex(za, species),
         _ => true,
@@ -113,6 +118,7 @@ internal static class PokedexFlags
         SAV7b gg => LetsGoPokedex.Flags(gg, species),
         SAV9SV sv => ScarletVioletPokedex.Flags(sv, species),
         SAV9ZA za => LegendsZAPokedex.Flags(za, species),
+        SAV8SWSH swsh => SwordShieldPokedex.Flags(swsh, species),
         _ => [],
     };
 
