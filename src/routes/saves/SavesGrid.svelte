@@ -684,9 +684,8 @@
 			label: displayName(last),
 			dirty: false
 		});
-		invalidateSavesCache();
 		invalidateActiveWorkspaceCache();
-		await refreshSaves({ force: true, preferredTarget: { kind: 'save-file', id: last.id } });
+		await refreshSaves({ preferredTarget: { kind: 'save-file', id: last.id } });
 		toastHost.success(
 			(saves.length > 1 ? `${saves.length} Save Files imported. ` : '') +
 				displayName(last) +
