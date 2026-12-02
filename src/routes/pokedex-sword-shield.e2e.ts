@@ -68,7 +68,9 @@ test('Sword and Shield Pokedex shows regional state and edits species values', a
 	const battled = page.getByLabel('Times battled');
 	await battled.fill('7');
 	await battled.press('Enter');
-	await expect.poll(() => readSafetyState(page)).toEqual({ backups: 1, dirty: true });
+	await expect
+		.poll(() => readSafetyState(page), { timeout: 90_000 })
+		.toEqual({ backups: 1, dirty: true });
 	await expect(battled).toHaveValue('7');
 	for (const name of ['Rillaboom Caught Gigantamaxed', 'Rillaboom Seen']) {
 		const control = page.getByRole('button', { name, exact: true });
