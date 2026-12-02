@@ -137,7 +137,8 @@ public class MainActivity extends BridgeActivity {
         if (Boolean.valueOf(connected).equals(controllerConnected)) return;
         controllerConnected = connected;
         getBridge().getWebView().evaluateJavascript(
-            "window.dispatchEvent(new CustomEvent('pksxcontrollerconnection',{detail:{connected:"
+            "window.pksxControllerConnected=" + connected + ";"
+                + "window.dispatchEvent(new CustomEvent('pksxcontrollerconnection',{detail:{connected:"
                 + connected
                 + ",id:'Android controller'}}));",
             null

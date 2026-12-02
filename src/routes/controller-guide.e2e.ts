@@ -140,6 +140,15 @@ test('follows Menus and compact legality review without losing focus or a draft'
 	await expect(editor.locator('#pokemon-editor-staged-count')).toHaveText('1 staged');
 });
 
+test('reads a native connection report sent before the app started', async ({ page }) => {
+	await page.addInitScript(() => {
+		(window as typeof window & { pksxControllerConnected?: boolean }).pksxControllerConnected =
+			true;
+	});
+	await loadRoute(page, '/settings');
+	await expect(guide(page)).toContainText('Boxes');
+});
+
 test('follows the Gamepad API on the web', async ({ page }) => {
 	await page.addInitScript(() => {
 		const testWindow = window as typeof window & { __pads: unknown[] };

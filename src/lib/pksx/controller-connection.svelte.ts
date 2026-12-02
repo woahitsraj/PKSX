@@ -2,7 +2,10 @@ export const controllerConnection = $state({ connected: false });
 
 // A native connection report wins over presses and the Gamepad API; a press only infers one.
 export function trackControllerConnection() {
-	let native: boolean | null = null;
+	// A report sent before this listener existed is kept on window.
+	const early = (window as typeof window & { pksxControllerConnected?: unknown })
+		.pksxControllerConnected;
+	let native: boolean | null = typeof early === 'boolean' ? early : null;
 	const update = () => {
 		controllerConnection.connected = native ?? hasGamepad();
 	};

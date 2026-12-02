@@ -739,6 +739,11 @@ public class ControllerNavigationTest {
             paneIdentity = capturePaneIdentity("two-pane portrait");
             JSONObject scrollBeforeRotation = captureFocusedScrollState("two-pane portrait Slot 8");
 
+            // Panes stack in a 360 square only without a Controller Guide.
+            runJavaScript(
+                "window.dispatchEvent(new CustomEvent('pksxcontrollerconnection',"
+                    + "{detail:{connected:false}}))"
+            );
             fixture.setViewport(360, SQUARE_NATIVE_HEIGHT, 0, false);
             awaitBoxesState(2, "pokemon-storage", "box-1", "box-1-slot-7", null);
             awaitCapturedIdentity("two-pane square", paneIdentity, paneIdentityExpression());
