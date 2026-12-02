@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
 	import EdgeMenu from './EdgeMenu.svelte';
+	import { requestFocus } from '$lib/pksx/focus-owner';
 	import type { StoredSaveFile } from '$lib/pksx/saves';
 	import { getPkhexEngine, getSavesStorage } from '$lib/pksx/saves-cache';
 	import {
@@ -81,7 +82,7 @@
 	async function focus(key: string) {
 		focused = key;
 		await tick();
-		document.getElementById(domId(key))?.focus();
+		requestFocus(domId(key));
 	}
 
 	function move(step: number) {
