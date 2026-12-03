@@ -146,7 +146,7 @@ test('reads a native connection report sent before the app started', async ({ pa
 			true;
 	});
 	await loadRoute(page, '/settings');
-	await expect(guide(page)).toContainText('Boxes');
+	await expect(guide(page)).toContainText('Back');
 });
 
 test('follows the Gamepad API on the web', async ({ page }) => {
@@ -164,7 +164,7 @@ test('follows the Gamepad API on the web', async ({ page }) => {
 		}, connected);
 
 	await toggle(true);
-	await expect(guide(page)).toContainText('Boxes');
+	await expect(guide(page)).toContainText('Back');
 	await toggle(false);
 	await expect(guide(page)).toHaveCount(0);
 });

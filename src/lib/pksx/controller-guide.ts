@@ -98,5 +98,5 @@ export function controllerGuideHints(context: ControllerGuideContext): Controlle
 		];
 	if (context.destination === 'saves')
 		return [{ button: 'A', action: 'Open' }, { button: 'X', action: 'Options' }, ...shared];
-	return [{ button: 'A', action: 'Select' }, { button: 'B', action: 'Boxes' }, ...shared];
+	return [{ button: 'A', action: 'Select' }, { button: 'B', action: 'Back' }, ...shared];
 }

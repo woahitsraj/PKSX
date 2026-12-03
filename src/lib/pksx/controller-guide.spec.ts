@@ -13,7 +13,7 @@ const actions = (context: Partial<ControllerGuideContext>) =>
 describe('controllerGuideHints', () => {
 	it('names Select on Boxes and Back on other destinations', () => {
 		expect(actions({})).toContain('Select Select');
-		expect(actions({ destination: 'settings' })).toContain('B Boxes');
+		expect(actions({ destination: 'settings' })).toContain('B Back');
 	});
 
 	it('follows Select mode, Carry, Menus, confirmations and Takeovers', () => {
