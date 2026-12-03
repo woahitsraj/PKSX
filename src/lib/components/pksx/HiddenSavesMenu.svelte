@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { onMount, tick } from 'svelte';
+	import { onMount } from 'svelte';
+	import { requestFocus } from '$lib/pksx/focus-owner';
 	import EdgeMenu from './EdgeMenu.svelte';
 	import DelayedSpinner from './DelayedSpinner.svelte';
 	import { getSaveDisplayName, type StoredSaveFile } from '$lib/pksx/saves';
@@ -36,21 +37,20 @@
 	);
 	let index = $state(0);
 
-	async function focus(next: number) {
+	function focus(next: number) {
 		index = Math.max(0, Math.min(commands.length - 1, next));
-		await tick();
-		document.getElementById(`hidden-saves-command-${index}`)?.focus();
+		requestFocus(`hidden-saves-command-${index}`);
 	}
 
 	function handleKeydown(event: KeyboardEvent) {
 		if (event.key === 'Escape') onClose();
-		else if (event.key === 'ArrowDown' || event.key === 'ArrowRight') void focus(index + 1);
-		else if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') void focus(index - 1);
+		else if (event.key === 'ArrowDown' || event.key === 'ArrowRight') focus(index + 1);
+		else if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') focus(index - 1);
 		else return;
 		event.preventDefault();
 	}
 
-	onMount(() => void focus(0));
+	onMount(() => focus(0));
 </script>
 
 <svelte:window onkeydown={handleKeydown} />

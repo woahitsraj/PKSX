@@ -22,6 +22,7 @@
 	import AddSavesMenu from '$lib/components/pksx/AddSavesMenu.svelte';
 	import FolderImport from '$lib/components/pksx/FolderImport.svelte';
 	import HiddenSavesMenu from '$lib/components/pksx/HiddenSavesMenu.svelte';
+	import { requestFocus } from '$lib/pksx/focus-owner';
 	import { supportsFolderSelection } from '$lib/pksx/folder-import';
 	import { folderOf, supportsSaveFolders } from '$lib/pksx/linked-save-folders';
 	import { recoveryBackupId } from '$lib/pksx/linked-save-sources/runtime';
@@ -1063,15 +1064,13 @@
 		busyTarget = file.id;
 		try {
 			const updated = await storage.setSaveHidden(file.id, hidden);
+			pulse('success');
 			const workspace = getCachedActiveWorkspace();
-			if (workspace?.file.id === file.id) {
-				setCachedActiveWorkspace({ ...workspace, file: updated }, getCachedActiveWorkspaceBox());
-			}
-			invalidateSavesCache();
+			if (workspace?.file.id === file.id) publishActiveWorkspace({ ...workspace, file: updated });
 			summonedWorkflow.closeAll();
 			menuSaveFileId = null;
 			menuReturnTarget = null;
-			await refreshSaves({ force: true, preferredTarget, focus: true });
+			await refreshSaves({ preferredTarget, focus: true });
 			return true;
 		} catch (error) {
 			toastHost.error(getErrorMessage(error));
@@ -1104,11 +1103,10 @@
 		summonedWorkflow.open('hidden-saves-menu', { type: 'control', id: 'saves-hidden' });
 	}
 
-	async function closeHiddenSaves() {
+	function closeHiddenSaves() {
 		if (busyTarget) return;
 		summonedWorkflow.dismiss();
-		await tick();
-		document.getElementById('saves-hidden')?.focus();
+		requestFocus('saves-hidden');
 	}
 
 	function updateLibrary(nextQuery = query, nextSort = sort) {
@@ -1620,7 +1618,7 @@
 		busy={busyTarget !== null}
 		onUnhide={(file) => void unhideSave(file)}
 		onOpen={(file) => void activateSaveFile(file, 'boxes')}
-		onClose={() => void closeHiddenSaves()}
+		onClose={closeHiddenSaves}
 	/>
 {/if}
 
