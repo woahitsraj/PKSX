@@ -113,7 +113,8 @@
 	}
 
 	function handleKeydown(event: KeyboardEvent) {
-		const target = event.target instanceof Element ? event.target : null;
+		// Controller keys are dispatched on window, so read the focused control.
+		const target = document.activeElement;
 		const inFilters = Boolean(target?.closest('.advanced-filters, .mode-switch'));
 		if (event.key === 'Escape') {
 			if (inFilters && target?.closest('[data-combobox-open="true"]')) return;
@@ -125,7 +126,7 @@
 		if (inFilters) return;
 
 		const navigationKeys =
-			isControllerKeyboardEvent(event) && !advanced
+			isControllerKeyboardEvent(event) && !advanced && target?.closest('.result-list')
 				? ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter']
 				: ['ArrowUp', 'ArrowDown', 'Enter'];
 		if (!navigationKeys.includes(event.key)) return;

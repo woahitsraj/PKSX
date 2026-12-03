@@ -269,3 +269,46 @@ test('Advanced Search combines criteria, resets, and opens the matching Slot', a
 	await expect(search).toBeHidden();
 	await expect(page.locator('#box-0-slot-0')).toBeFocused();
 });
+
+test('a controller drives Advanced Search filters and B closes Search', async ({ page }) => {
+	await importActiveSaveFile(page);
+	await page.locator('#box-0-slot-0').focus();
+	await pressController(page, 'y');
+	const search = page.getByRole('dialog', { name: 'Search Active Save File' });
+	const focused = (name: string) =>
+		page.evaluate((label) => document.activeElement?.textContent?.trim() === label, name);
+	const moveTo = async (key: string, name: string) => {
+		for (let step = 0; step < 8 && !(await focused(name)); step += 1)
+			await pressController(page, key);
+		expect(await focused(name)).toBe(true);
+	};
+
+	await moveTo('ArrowRight', 'Advanced');
+	await pressController(page, 'Enter');
+	await expect(search.getByRole('button', { name: 'Advanced' })).toHaveAttribute(
+		'aria-pressed',
+		'true'
+	);
+	const species = search.getByRole('combobox', { name: 'Species' });
+	for (let step = 0; step < 8; step += 1) {
+		if (await species.evaluate((node) => node === document.activeElement)) break;
+		await pressController(page, 'ArrowDown');
+	}
+	await expect(species).toBeFocused();
+	await pressController(page, 'Enter');
+	await pressController(page, 'ArrowDown');
+	await pressController(page, 'ArrowDown');
+	await pressController(page, 'Enter');
+	await expect(species).not.toHaveAttribute('data-combobox-value', '');
+	await expect(search.locator('.result-list button').first()).toBeVisible();
+
+	await pressController(page, 'Enter');
+	await expect(search.getByRole('listbox')).toBeVisible();
+	await pressController(page, 'Escape');
+	await expect(search.getByRole('listbox')).toHaveCount(0);
+	await expect(search).toBeVisible();
+
+	await pressController(page, 'Escape');
+	await expect(search).toBeHidden();
+	await expect(page.locator('#box-0-slot-0')).toBeFocused();
+});
