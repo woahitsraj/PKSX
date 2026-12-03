@@ -280,7 +280,7 @@ public class ControllerNavigationTest {
     }
 
     @Test
-    public void controllerBackGoesHomeWhilePlatformBackFollowsHistory() throws Exception {
+    public void controllerBackAndPlatformBackFollowHistory() throws Exception {
         awaitControllerSurface();
         runJavaScript("window.__pksxNativeHistoryStart = history.length");
         importEmeraldSave();
@@ -322,10 +322,13 @@ public class ControllerNavigationTest {
             "window.__pksxSettingsHistoryLength > window.__pksxNativeHistoryStart"
         );
         pressPlatformBack();
-        awaitJavaScript("location.pathname === '/'");
+        awaitJavaScript(
+            "location.pathname === '/'"
+                + " && document.querySelector('[data-destination-root=\"saves\"][data-initial-state=\"ready\"]')"
+        );
         chooseMainMenu("Settings");
         awaitJavaScript("location.pathname.endsWith('/settings')");
-        pressGamepadKey(KeyEvent.KEYCODE_BUTTON_B, "location.pathname === '/boxes'");
+        pressGamepadKey(KeyEvent.KEYCODE_BUTTON_B, "location.pathname === '/'");
     }
 
     @Test
@@ -2132,7 +2135,7 @@ public class ControllerNavigationTest {
         String result = runJavaScript("window.__pksxSeedStorageBox");
         if (!"\"ready\"".equals(result)) fail("Could not seed a second Storage Box: " + result);
         String previousOrigin = runJavaScript("performance.timeOrigin");
-        runJavaScript("location.reload()");
+        runJavaScript("location.assign('/boxes?source=pokemon-storage')");
         awaitJavaScript("performance.timeOrigin !== " + previousOrigin);
         awaitControllerSurface();
         awaitJavaScript("document.querySelector('.box-title h2')?.textContent?.includes('Box 01')");
