@@ -26,30 +26,54 @@ export function saveImportIdentity(summary: IdentitySummary) {
 	);
 }
 
-/** Checks every stored Save File's imported bytes against the incoming Save File. */
-export async function findSaveImportMatches(input: {
+type LibraryEntry = { saveFile: StoredSaveFile; bytes: Uint8Array; summary: SaveSummary | null };
+type LibrarySource = {
 	storage: Pick<SavesStorage, 'listSaves' | 'getSaveBytes'>;
 	engine: Pick<EngineApi, 'summarizeSave'>;
-	bytes: Uint8Array;
-	summary: SaveSummary;
-}): Promise<SaveImportMatch[]> {
-	const identity = saveImportIdentity(input.summary);
-	const matches: SaveImportMatch[] = [];
-	for (const saveFile of await input.storage.listSaves()) {
-		const stored = await input.storage.getSaveBytes(saveFile.id);
-		if (!stored) continue;
-		if (bytesEqual(stored, input.bytes)) {
-			matches.push({ saveFile, summary: input.summary, exact: true });
-			continue;
-		}
-		const summary = await input.engine.summarizeSave(
-			stored,
-			saveFile.originalFileName ?? undefined
-		);
-		if (summary.ok && saveImportIdentity(summary.value) === identity)
-			matches.push({ saveFile, summary: summary.value, exact: false });
+};
+
+/** Reads every stored Save File's imported bytes and identity once, for one or many imports. */
+export async function loadSaveImportLibrary({ storage, engine }: LibrarySource) {
+	const library: LibraryEntry[] = [];
+	for (const saveFile of await storage.listSaves()) {
+		const bytes = await storage.getSaveBytes(saveFile.id);
+		if (!bytes) continue;
+		const summary = await engine.summarizeSave(bytes, saveFile.originalFileName ?? undefined);
+		library.push({ saveFile, bytes, summary: summary.ok ? summary.value : null });
 	}
-	return matches;
+	return library;
+}
+
+export function matchSaveImport(
+	library: LibraryEntry[],
+	bytes: Uint8Array,
+	summary: SaveSummary
+): SaveImportMatch[] {
+	const identity = saveImportIdentity(summary);
+	return library.flatMap((entry): SaveImportMatch[] =>
+		bytesEqual(entry.bytes, bytes)
+			? [{ saveFile: entry.saveFile, summary, exact: true }]
+			: entry.summary && saveImportIdentity(entry.summary) === identity
+				? [{ saveFile: entry.saveFile, summary: entry.summary, exact: false }]
+				: []
+	);
+}
+
+/** Checks every stored Save File's imported bytes against the incoming Save File. */
+export async function findSaveImportMatches(
+	input: LibrarySource & { bytes: Uint8Array; summary: SaveSummary }
+) {
+	return matchSaveImport(await loadSaveImportLibrary(input), input.bytes, input.summary);
+}
+
+/** Short text for a list row that names the Save Files an incoming file matches. */
+export function describeSaveImportMatches(matches: SaveImportMatch[]) {
+	if (!matches.length) return undefined;
+	const exact = matches.find((match) => match.exact);
+	return exact
+		? 'Already in Saves as ' + getSaveDisplayName(exact.saveFile)
+		: 'Another revision of ' +
+				matches.map((match) => getSaveDisplayName(match.saveFile)).join(', ');
 }
 
 /** What the import dialog shows for one match. */
