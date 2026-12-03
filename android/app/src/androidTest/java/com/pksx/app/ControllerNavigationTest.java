@@ -2135,7 +2135,7 @@ public class ControllerNavigationTest {
         String result = runJavaScript("window.__pksxSeedStorageBox");
         if (!"\"ready\"".equals(result)) fail("Could not seed a second Storage Box: " + result);
         String previousOrigin = runJavaScript("performance.timeOrigin");
-        runJavaScript("location.reload()");
+        runJavaScript("location.assign('/boxes?source=pokemon-storage')");
         awaitJavaScript("performance.timeOrigin !== " + previousOrigin);
         awaitControllerSurface();
         awaitJavaScript("document.querySelector('.box-title h2')?.textContent?.includes('Box 01')");
