@@ -258,6 +258,13 @@ test('Advanced Search combines criteria, resets, and opens the matching Slot', a
 		{ width: 360, height: 640 }
 	]) {
 		await expectSearchViewport(page, viewport.width, viewport.height);
+		await search.getByRole('combobox', { name: 'Species' }).click();
+		await search.getByRole('option').nth(1).focus();
+		const popover = (await search.locator('.pksx-combobox-popover').boundingBox())!;
+		expect(popover.x + popover.width).toBeLessThanOrEqual(viewport.width);
+		expect(await search.locator('.takeover-content').evaluate((node) => node.scrollLeft)).toBe(0);
+		await page.keyboard.press('Escape');
+		await input.click();
 		for (const field of ['Minimum level', 'Maximum level', 'Minimum IV', 'Minimum EV']) {
 			await expect(search.getByRole('spinbutton', { name: field })).toHaveCSS('font-size', '16px');
 		}

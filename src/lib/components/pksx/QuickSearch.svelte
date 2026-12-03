@@ -281,7 +281,7 @@
 		height: 100%;
 		min-height: 0;
 		display: grid;
-		grid-template-rows: auto minmax(0, 1fr) auto;
+		grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
 	}
 
 	.visually-hidden {
