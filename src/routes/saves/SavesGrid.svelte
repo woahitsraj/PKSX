@@ -1345,55 +1345,51 @@
 											}}
 										>
 											<GameArt gameVersion={gameVersion(details)} />
-											<span class="card-copy">
-												<span class="card-heading">
-													<strong>{gameTitle(details, saveFile)}</strong>
-													<span class="card-badges">
-														{#if saveFile.id === activeSaveFileId}<em>Active</em>{/if}
-														{#if discovery.sources[saveFile.id]}<em class="attention"
-																>{discovery.sources[saveFile.id].kind === 'changed'
-																	? 'Updated'
-																	: 'Restore'}</em
-															>{/if}
-													</span>
-												</span>
-												{#if details.status === 'ready'}
-													<span class="trainer"
-														>{details.details.summary.trainerName ?? 'Unknown Trainer'}</span
-													>
-													<span
-														class="file-name"
-														title={saveFile.originalFileName ?? undefined}
-														elementtiming="save-card">{displayName(saveFile)}</span
-													>
-													{#if sourceLabel(saveFile)}<span class="file-name source"
-															>{sourceLabel(saveFile)}</span
-														>{/if}
-													{#if saveFile.displayName}<span class="file-name"
-															>{saveFile.originalFileName ?? 'No original filename'}</span
-														>{/if}
-													<span class="card-stats">
-														<span><b>{details.details.summary.boxCount}</b> boxes</span>
-														<span><b>{details.details.pokemonCount}</b> Pokemon</span>
-													</span>
-												{:else}
-													<span
-														class="file-name"
-														title={saveFile.originalFileName ?? undefined}
-														elementtiming="save-card">{displayName(saveFile)}</span
-													>
-													{#if sourceLabel(saveFile)}<span class="file-name source"
-															>{sourceLabel(saveFile)}</span
-														>{/if}
-													<span class="detail-state">
-														{#if details.status === 'loading'}
-															<DelayedSpinner active label={`Reading ${displayName(saveFile)}`} />
-														{:else}
-															Details unavailable
-														{/if}
-													</span>
-												{/if}
+											<span class="card-heading">
+												<strong>{gameTitle(details, saveFile)}</strong>
+												{#if saveFile.id === activeSaveFileId}<em>Active</em>{/if}
+												{#if discovery.sources[saveFile.id]}<em class="attention"
+														>{discovery.sources[saveFile.id].kind === 'changed'
+															? 'Updated'
+															: 'Restore'}</em
+													>{/if}
 											</span>
+											{#if details.status === 'ready'}
+												<span class="trainer"
+													>{details.details.summary.trainerName ?? 'Unknown Trainer'}</span
+												>
+												<span
+													class="file-name"
+													title={saveFile.originalFileName ?? undefined}
+													elementtiming="save-card">{displayName(saveFile)}</span
+												>
+												{#if sourceLabel(saveFile)}<span class="file-name source"
+														>{sourceLabel(saveFile)}</span
+													>{/if}
+												{#if saveFile.displayName}<span class="file-name"
+														>{saveFile.originalFileName ?? 'No original filename'}</span
+													>{/if}
+												<span class="card-stats">
+													<span><b>{details.details.summary.boxCount}</b> boxes</span>
+													<span><b>{details.details.pokemonCount}</b> Pokemon</span>
+												</span>
+											{:else}
+												<span
+													class="file-name"
+													title={saveFile.originalFileName ?? undefined}
+													elementtiming="save-card">{displayName(saveFile)}</span
+												>
+												{#if sourceLabel(saveFile)}<span class="file-name source"
+														>{sourceLabel(saveFile)}</span
+													>{/if}
+												<span class="detail-state">
+													{#if details.status === 'loading'}
+														<DelayedSpinner active label={`Reading ${displayName(saveFile)}`} />
+													{:else}
+														Details unavailable
+													{/if}
+												</span>
+											{/if}
 										</button>
 										<button
 											type="button"
@@ -1902,44 +1898,34 @@
 	.card-main.save-main {
 		display: flex;
 		flex-direction: column;
-		gap: var(--pksx-space-2);
+		gap: 2px;
 		padding: var(--pksx-space-2);
 	}
 
 	.save-main > :global(.game-art) {
 		align-self: center;
+		margin-bottom: var(--pksx-space-1);
 	}
 
-	.card-copy {
-		flex: 1;
-		min-width: 0;
-		display: flex;
-		flex-direction: column;
-		gap: 2px;
+	.save-main .card-heading {
+		flex-wrap: wrap;
+		justify-content: start;
 	}
 
-	.card-copy .card-stats,
-	.card-copy .detail-state {
+	.save-main .card-stats,
+	.save-main .detail-state {
 		align-self: stretch;
 		margin-top: auto;
 	}
 
-	.card-copy .card-stats {
+	.save-main .card-stats {
 		display: flex;
 		flex-wrap: wrap;
 		gap: 0 var(--pksx-space-2);
 	}
 
-	.card-copy .card-stats span {
+	.save-main .card-stats span {
 		white-space: nowrap;
-	}
-
-	.card-badges {
-		position: absolute;
-		top: var(--pksx-space-2);
-		left: var(--pksx-space-2);
-		display: flex;
-		gap: var(--pksx-space-1);
 	}
 
 	.card-main.storage-main {
