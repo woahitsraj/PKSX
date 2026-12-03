@@ -54,6 +54,7 @@
 	]);
 	const exact = $derived(matches.every((match) => match.exact));
 	let index = $state(0);
+	let root = $state<HTMLElement>();
 
 	async function focus(next: number) {
 		index = Math.max(0, Math.min(commands.length - 1, next));
@@ -62,7 +63,8 @@
 	}
 
 	function handleKeydown(event: KeyboardEvent) {
-		if (event.altKey || event.ctrlKey || event.metaKey) return;
+		// A closing menu stays inert until its exit motion ends.
+		if (event.altKey || event.ctrlKey || event.metaKey || root?.closest('[inert]')) return;
 		if (event.key === 'Escape') onCancel();
 		else if (event.key === 'ArrowDown' || event.key === 'ArrowRight') void focus(index + 1);
 		else if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') void focus(index - 1);
@@ -76,7 +78,7 @@
 <svelte:window onkeydown={handleKeydown} />
 
 <EdgeMenu label="Already in Saves" onDismiss={onCancel}>
-	<div class="save-import-match" aria-busy={busy}>
+	<div class="save-import-match" aria-busy={busy} bind:this={root}>
 		<h2>Already in Saves</h2>
 		<p>
 			{fileName}
