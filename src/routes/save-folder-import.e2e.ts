@@ -242,3 +242,17 @@ test.describe('compact layout', () => {
 			await expect(dialog.locator('ul button').first()).not.toBeInViewport();
 		});
 });
+
+test('names Save Files already in Saves before a folder import', async ({ page }, testInfo) => {
+	const folder = await makeFolder(testInfo.outputPath('saves'));
+	await loadRoute(page, '/');
+	await importSaveThroughSaves(
+		page,
+		path.join(fixtures, 'bl1ndbeholder-pokemon-saves/emerald-011020251345.sav')
+	);
+	const dialog = await scanFolder(page, folder);
+	const rows = dialog.getByRole('button', { pressed: true });
+	for (const row of [0, 1])
+		await expect(rows.nth(row)).toContainText('Already in Saves as emerald-011020251345.sav');
+	await expect(rows.nth(2)).not.toContainText('Already in Saves');
+});
