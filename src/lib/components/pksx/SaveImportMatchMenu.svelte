@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
 	import EdgeMenu from './EdgeMenu.svelte';
+	import { requestFocus } from '$lib/pksx/focus-owner';
 	import type { SaveImportMatchChoice } from '$lib/pksx/save-import-match';
 
 	interface Props {
@@ -57,7 +58,7 @@
 	async function focus(next: number) {
 		index = Math.max(0, Math.min(commands.length - 1, next));
 		await tick();
-		document.getElementById(`save-import-match-command-${index}`)?.focus();
+		requestFocus(`save-import-match-command-${index}`);
 	}
 
 	function handleKeydown(event: KeyboardEvent) {
