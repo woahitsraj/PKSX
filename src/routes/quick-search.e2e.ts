@@ -272,10 +272,17 @@ test('Advanced Search combines criteria, resets, and opens the matching Slot', a
 
 test('a controller drives Advanced Search filters and B closes Search', async ({ page }) => {
 	await importActiveSaveFile(page);
+	await page.evaluate(() =>
+		window.dispatchEvent(
+			new CustomEvent('pksxcontrollerconnection', { detail: { connected: true, id: 'Test' } })
+		)
+	);
 	await page.locator('#box-0-slot-0').focus();
 	await pressController(page, 'y');
 	const search = page.getByRole('dialog', { name: 'Search Active Save File' });
+	const guide = page.getByRole('complementary', { name: 'Controller guide' });
 	await expect(search.getByRole('searchbox')).toBeFocused();
+	await expect(guide).toContainText('Go to Pokemon');
 	await settleMotion(page);
 	// Focus moves after the controller event, so wait for it before the next press.
 	const press = async (key: string) => {
@@ -297,7 +304,12 @@ test('a controller drives Advanced Search filters and B closes Search', async ({
 	await moveTo('ArrowRight', advanced);
 	await pressController(page, 'Enter');
 	await expect(advanced).toHaveAttribute('aria-pressed', 'true');
+	await expect(guide).toContainText('Select');
 	await settleMotion(page);
+	const reset = search.getByRole('button', { name: 'Reset filters' });
+	await reset.scrollIntoViewIfNeeded();
+	const resetBox = (await reset.boundingBox())!;
+	expect(resetBox.y + resetBox.height).toBeLessThanOrEqual((await guide.boundingBox())!.y + 0.5);
 	const species = search.getByRole('combobox', { name: 'Species' });
 	await moveTo('ArrowDown', species);
 	await pressController(page, 'Enter');

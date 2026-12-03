@@ -14,6 +14,7 @@
 	} from '$lib/pksx/quick-search/advanced';
 	import AdvancedSearchFilters from './AdvancedSearchFilters.svelte';
 	import { isControllerKeyboardEvent } from '$lib/pksx/controller-input';
+	import { publishTakeoverBack } from '$lib/pksx/app-chrome.svelte';
 	import TakeoverFrame from './TakeoverFrame.svelte';
 
 	interface Props {
@@ -50,6 +51,9 @@
 	);
 	const activeResultId = $derived(selectedResultId ?? matches[0]?.id ?? null);
 	const selectedIndex = $derived(matches.findIndex(({ id }) => id === selectedResultId));
+
+	// In Advanced mode A selects the focused filter, so the Controller Guide shows Select.
+	$effect(() => publishTakeoverBack(advanced ? 'Close' : null));
 
 	onMount(() => {
 		input?.focus();
