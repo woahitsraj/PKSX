@@ -130,16 +130,26 @@ export class IndexedDbSavesStorage implements SavesStorage {
 				[saveFilesStore, saveBytesStore, workspacesStore],
 				'readwrite'
 			);
-			const existing = await requestToPromise<StoredSaveFile | undefined>(
-				transaction.objectStore(saveFilesStore).get(input.saveFileId)
-			);
-			if (!existing || existing.importedAt !== input.expectedImportedAt)
-				throw new Error('The selected Save File is no longer available.');
-			const workspace = await requestToPromise<WorkspaceRecord | undefined>(
-				transaction.objectStore(workspacesStore).get(input.saveFileId)
-			);
-			if ((workspace?.updatedAt ?? null) !== input.expectedWorkspaceUpdatedAt)
-				throw new WorkspaceRevisionConflictError();
+			const [existing, workspace] = await Promise.all([
+				requestToPromise<StoredSaveFile | undefined>(
+					transaction.objectStore(saveFilesStore).get(input.saveFileId)
+				),
+				requestToPromise<WorkspaceRecord | undefined>(
+					transaction.objectStore(workspacesStore).get(input.saveFileId)
+				)
+			]);
+			const current = existing?.importedAt === input.expectedImportedAt;
+			if (
+				!existing ||
+				!current ||
+				(workspace?.updatedAt ?? null) !== input.expectedWorkspaceUpdatedAt
+			) {
+				// Let the read-only transaction finish so the connection closes before callers continue.
+				await transactionDone(transaction);
+				throw current
+					? new WorkspaceRevisionConflictError()
+					: new Error('The selected Save File is no longer available.');
+			}
 			const saveFile: StoredSaveFile = {
 				...existing,
 				originalFileName: input.originalFileName,
