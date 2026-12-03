@@ -61,9 +61,6 @@
 	<div class="row heading">
 		<span>Match</span>
 		{@render matchToggle('Match criteria', filters.match, (match) => update({ match }))}
-		<button type="button" class="reset" data-pksx-control-category="small" onclick={onReset}
-			>Reset</button
-		>
 	</div>
 
 	{#each valueFields as field (field.key)}
@@ -208,6 +205,8 @@
 			oninput={(event) => update({ evFloor: numberValue(event) })}
 		/>
 	</div>
+
+	<button type="button" data-pksx-control-category="small" onclick={onReset}>Reset filters</button>
 </div>
 
 <style>
@@ -232,6 +231,7 @@
 	}
 
 	.heading {
+		justify-content: flex-start;
 		padding-bottom: var(--pksx-space-2);
 		border-bottom: var(--pksx-border-width) solid var(--pksx-color-border-subtle);
 	}
@@ -268,10 +268,6 @@
 	input:focus-visible {
 		outline: var(--pksx-border-width) solid var(--pksx-color-accent-primary);
 		outline-offset: 1px;
-	}
-
-	.reset {
-		margin-left: auto;
 	}
 
 	.numbers input {

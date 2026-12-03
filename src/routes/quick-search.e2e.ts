@@ -1,8 +1,8 @@
 import { importSaveThroughSaves } from './save-import.e2e-helper';
 import { expect, test } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import path from 'node:path';
-import { loadRoute, reloadRoute } from './route-load.e2e-helper';
+import { loadRoute, reloadRoute, settleMotion } from './route-load.e2e-helper';
 
 const emeraldFixturePath = path.resolve(
 	'test-fixtures/save-files/bl1ndbeholder-pokemon-saves/emerald-011020251345.sav'
@@ -244,7 +244,7 @@ test('Advanced Search combines criteria, resets, and opens the matching Slot', a
 	await search.getByRole('spinbutton', { name: 'Minimum level' }).fill('100');
 	await expect(search).toContainText('No Pokemon match these filters.');
 
-	await search.getByRole('button', { name: 'Reset' }).click();
+	await search.getByRole('button', { name: 'Reset filters' }).click();
 	await expect(search.getByRole('combobox', { name: 'Species' })).toHaveAttribute(
 		'data-combobox-value',
 		''
@@ -275,29 +275,35 @@ test('a controller drives Advanced Search filters and B closes Search', async ({
 	await page.locator('#box-0-slot-0').focus();
 	await pressController(page, 'y');
 	const search = page.getByRole('dialog', { name: 'Search Active Save File' });
-	const focused = (name: string) =>
-		page.evaluate((label) => document.activeElement?.textContent?.trim() === label, name);
-	const moveTo = async (key: string, name: string) => {
-		for (let step = 0; step < 8 && !(await focused(name)); step += 1)
-			await pressController(page, key);
-		expect(await focused(name)).toBe(true);
+	await expect(search.getByRole('searchbox')).toBeFocused();
+	await settleMotion(page);
+	// Focus moves after the controller event, so wait for it before the next press.
+	const press = async (key: string) => {
+		const before = await page.evaluateHandle(() => document.activeElement);
+		await pressController(page, key);
+		await expect
+			.poll(() => page.evaluate((node) => document.activeElement !== node, before))
+			.toBe(true);
+	};
+	const moveTo = async (key: string, target: Locator) => {
+		for (let step = 0; step < 12; step += 1) {
+			if (await target.evaluate((node) => node === document.activeElement)) return;
+			await press(key);
+		}
+		await expect(target).toBeFocused();
 	};
 
-	await moveTo('ArrowRight', 'Advanced');
+	const advanced = search.getByRole('button', { name: 'Advanced' });
+	await moveTo('ArrowRight', advanced);
 	await pressController(page, 'Enter');
-	await expect(search.getByRole('button', { name: 'Advanced' })).toHaveAttribute(
-		'aria-pressed',
-		'true'
-	);
+	await expect(advanced).toHaveAttribute('aria-pressed', 'true');
+	await settleMotion(page);
 	const species = search.getByRole('combobox', { name: 'Species' });
-	for (let step = 0; step < 8; step += 1) {
-		if (await species.evaluate((node) => node === document.activeElement)) break;
-		await pressController(page, 'ArrowDown');
-	}
-	await expect(species).toBeFocused();
+	await moveTo('ArrowDown', species);
 	await pressController(page, 'Enter');
-	await pressController(page, 'ArrowDown');
-	await pressController(page, 'ArrowDown');
+	await expect(search.getByRole('listbox')).toBeVisible();
+	await press('ArrowDown');
+	await press('ArrowDown');
 	await pressController(page, 'Enter');
 	await expect(species).not.toHaveAttribute('data-combobox-value', '');
 	await expect(search.locator('.result-list button').first()).toBeVisible();

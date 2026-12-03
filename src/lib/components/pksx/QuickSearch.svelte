@@ -72,7 +72,8 @@
 		} finally {
 			loading = false;
 			await tick();
-			input?.focus();
+			// Keep a control the user reached while Search was loading.
+			if (!document.activeElement?.closest('.quick-search')) input?.focus();
 		}
 	}
 
@@ -130,6 +131,8 @@
 				? ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Enter']
 				: ['ArrowUp', 'ArrowDown', 'Enter'];
 		if (!navigationKeys.includes(event.key)) return;
+		// Advanced arrows leave the search box by position so the filters stay reachable.
+		if (advanced && event.key !== 'Enter' && !target?.closest('.result-list')) return;
 		event.preventDefault();
 
 		if (event.key === 'Enter') {
