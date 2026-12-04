@@ -8,6 +8,7 @@
 	import { onMount, tick } from 'svelte';
 	import SavesIntroduction from '$lib/components/pksx/SavesIntroduction.svelte';
 	import DelayedSpinner from '$lib/components/pksx/DelayedSpinner.svelte';
+	import GameArt from '$lib/components/pksx/GameArt.svelte';
 	import RenameSaveFile from '$lib/components/pksx/RenameSaveFile.svelte';
 	import { getSaveDisplayName } from '$lib/pksx/saves';
 	import {
@@ -1150,8 +1151,13 @@
 	}
 
 	function gameTitle(details: SaveCardDetailsState, saveFile: StoredSaveFile) {
-		if (details.status !== 'ready') return displayName(saveFile);
-		return getSaveGameTitle(details.details.summary.gameVersion);
+		const version = gameVersion(details);
+		return version ? getSaveGameTitle(version) : displayName(saveFile);
+	}
+
+	function gameVersion(details: SaveCardDetailsState) {
+		if (details.status === 'ready') return details.details.summary.gameVersion;
+		return details.status === 'loading' ? details.gameVersion : undefined;
 	}
 
 	function getErrorMessage(error: unknown) {
@@ -1328,7 +1334,7 @@
 									>
 										<button
 											type="button"
-											class="card-main"
+											class="card-main save-main"
 											data-pksx-control-category="card"
 											tabindex="-1"
 											aria-label={'Open ' + displayName(saveFile) + ' in Boxes'}
@@ -1338,6 +1344,7 @@
 												void activateSaveFile(saveFile, 'boxes');
 											}}
 										>
+											<GameArt gameVersion={gameVersion(details)} />
 											<span class="card-heading">
 												<strong>{gameTitle(details, saveFile)}</strong>
 												{#if saveFile.id === activeSaveFileId}<em>Active</em>{/if}
@@ -1363,9 +1370,8 @@
 														>{saveFile.originalFileName ?? 'No original filename'}</span
 													>{/if}
 												<span class="card-stats">
-													<b>{details.details.summary.boxCount}</b> boxes
-													<i aria-hidden="true"></i>
-													<b>{details.details.pokemonCount}</b> Pokemon
+													<span><b>{details.details.summary.boxCount}</b> boxes</span>
+													<span><b>{details.details.pokemonCount}</b> Pokemon</span>
 												</span>
 											{:else}
 												<span
@@ -1822,9 +1828,10 @@
 
 	.saves-grid {
 		display: grid;
-		grid-template-columns: minmax(240px, 1fr);
+		grid-template-columns: repeat(auto-fill, minmax(clamp(136px, 16cqi, 190px), 1fr));
 		gap: var(--pksx-space-2);
 		align-content: start;
+		--game-art-size: clamp(96px, 11cqi, 136px);
 	}
 
 	.saves-grid-row {
@@ -1835,7 +1842,7 @@
 	.storage-card,
 	.import-cell {
 		position: relative;
-		min-width: 240px;
+		min-width: 0;
 		min-height: 112px;
 		border: var(--pksx-border-width) solid var(--rule);
 		border-radius: var(--pksx-radius-small) var(--pksx-radius-large) var(--pksx-radius-large)
@@ -1869,6 +1876,7 @@
 	.card-main,
 	.import-cell > button {
 		width: 100%;
+		height: 100%;
 		min-height: 110px;
 		border: 0;
 		background: transparent;
@@ -1885,6 +1893,39 @@
 		grid-template-rows: auto auto auto 1fr;
 		gap: 2px var(--pksx-space-2);
 		text-align: left;
+	}
+
+	.card-main.save-main {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		padding: var(--pksx-space-2);
+	}
+
+	.save-main > :global(.game-art) {
+		align-self: center;
+		margin-bottom: var(--pksx-space-1);
+	}
+
+	.save-main .card-heading {
+		flex-wrap: wrap;
+		justify-content: start;
+	}
+
+	.save-main .card-stats,
+	.save-main .detail-state {
+		align-self: stretch;
+		margin-top: auto;
+	}
+
+	.save-main .card-stats {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0 var(--pksx-space-2);
+	}
+
+	.save-main .card-stats span {
+		white-space: nowrap;
 	}
 
 	.card-main.storage-main {
@@ -1913,11 +1954,9 @@
 	}
 
 	.card-heading strong {
-		overflow: hidden;
 		font-size: var(--pksx-type-title);
 		line-height: 1.1;
-		text-overflow: ellipsis;
-		white-space: nowrap;
+		overflow-wrap: anywhere;
 	}
 
 	.card-heading em.attention {
@@ -1954,9 +1993,7 @@
 
 	.file-name {
 		font-family: var(--pksx-font-mono);
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
+		overflow-wrap: anywhere;
 	}
 
 	.card-stats,
@@ -2027,23 +2064,5 @@
 	.import-cell small {
 		color: var(--ink-soft);
 		font: 600 var(--pksx-type-label) / 1.25 var(--pksx-font-sans);
-	}
-
-	@container pksx-density (min-width: 520px) {
-		.saves-grid {
-			grid-template-columns: repeat(2, minmax(240px, 1fr));
-		}
-	}
-
-	@container pksx-density (min-width: 780px) {
-		.saves-grid {
-			grid-template-columns: repeat(3, minmax(240px, 1fr));
-		}
-	}
-
-	@container pksx-density (min-width: 1040px) {
-		.saves-grid {
-			grid-template-columns: repeat(4, minmax(240px, 1fr));
-		}
 	}
 </style>
