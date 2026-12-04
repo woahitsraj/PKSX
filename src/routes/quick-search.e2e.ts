@@ -1,8 +1,8 @@
 import { importSaveThroughSaves } from './save-import.e2e-helper';
 import { expect, test } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import path from 'node:path';
-import { loadRoute, reloadRoute } from './route-load.e2e-helper';
+import { loadRoute, reloadRoute, settleMotion } from './route-load.e2e-helper';
 
 const emeraldFixturePath = path.resolve(
 	'test-fixtures/save-files/bl1ndbeholder-pokemon-saves/emerald-011020251345.sav'
@@ -213,5 +213,127 @@ test('reports when the Active Save File disappears', async ({ page }) => {
 	await search.getByRole('searchbox').fill('aron');
 	await expect(search).toContainText('The Active Save File is no longer available.');
 	await search.getByRole('button', { name: 'Close Search' }).click();
+	await expect(page.locator('#box-0-slot-0')).toBeFocused();
+});
+
+test('Advanced Search combines criteria, resets, and opens the matching Slot', async ({ page }) => {
+	await importActiveSaveFile(page);
+	const search = await openSearchFromMainMenu(page);
+	const input = search.getByRole('searchbox', { name: 'Search Active Save File' });
+	await input.fill('Aron');
+	await search.getByRole('button', { name: 'Advanced' }).click();
+	await expect(input).toHaveValue('Aron');
+	const aron = search.getByRole('button', { name: /ARON, Aron, Box 01, Slot 1/ });
+	await expect(aron).toBeVisible({ timeout: 15_000 });
+
+	await search.getByRole('combobox', { name: 'Species' }).click();
+	await search.getByRole('option', { name: 'Aron', exact: true }).click();
+	await input.fill('');
+	await expect(aron).toBeVisible();
+	await search.getByRole('combobox', { name: 'Legality' }).click();
+	await search.getByRole('option', { name: 'Legal', exact: true }).click();
+	await expect(aron).toBeVisible({ timeout: 30_000 });
+
+	await search.getByRole('button', { name: 'Quick' }).click();
+	await search.getByRole('button', { name: 'Advanced' }).click();
+	await expect(search.getByRole('combobox', { name: 'Species' })).toHaveAttribute(
+		'data-combobox-value',
+		'Aron'
+	);
+
+	await search.getByRole('spinbutton', { name: 'Minimum level' }).fill('100');
+	await expect(search).toContainText('No Pokemon match these filters.');
+
+	await search.getByRole('button', { name: 'Reset filters' }).click();
+	await expect(search.getByRole('combobox', { name: 'Species' })).toHaveAttribute(
+		'data-combobox-value',
+		''
+	);
+	await expect(search.getByRole('spinbutton', { name: 'Minimum level' })).toHaveValue('');
+	await expect(search).toContainText('Choose a filter');
+	await input.click();
+
+	for (const viewport of [
+		{ width: 640, height: 360 },
+		{ width: 360, height: 640 }
+	]) {
+		await expectSearchViewport(page, viewport.width, viewport.height);
+		await search.getByRole('combobox', { name: 'Species' }).click();
+		await search.getByRole('option').nth(1).focus();
+		const popover = (await search.locator('.pksx-combobox-popover').boundingBox())!;
+		expect(popover.x + popover.width).toBeLessThanOrEqual(viewport.width);
+		expect(await search.locator('.takeover-content').evaluate((node) => node.scrollLeft)).toBe(0);
+		await page.keyboard.press('Escape');
+		await input.click();
+		for (const field of ['Minimum level', 'Maximum level', 'Minimum IV', 'Minimum EV']) {
+			await expect(search.getByRole('spinbutton', { name: field })).toHaveCSS('font-size', '16px');
+		}
+	}
+
+	await search.getByRole('combobox', { name: 'Species' }).click();
+	await search.getByRole('option', { name: 'Aron', exact: true }).click();
+	await aron.click();
+	await expect(search).toBeHidden();
+	await expect(page.locator('#box-0-slot-0')).toBeFocused();
+});
+
+test('a controller drives Advanced Search filters and B closes Search', async ({ page }) => {
+	await importActiveSaveFile(page);
+	await page.evaluate(() =>
+		window.dispatchEvent(
+			new CustomEvent('pksxcontrollerconnection', { detail: { connected: true, id: 'Test' } })
+		)
+	);
+	await page.locator('#box-0-slot-0').focus();
+	await pressController(page, 'y');
+	const search = page.getByRole('dialog', { name: 'Search Active Save File' });
+	const guide = page.getByRole('complementary', { name: 'Controller guide' });
+	await expect(search.getByRole('searchbox')).toBeFocused();
+	await expect(guide).toContainText('Go to Pokemon');
+	await settleMotion(page);
+	// Focus moves after the controller event, so wait for it before the next press.
+	const press = async (key: string) => {
+		const before = await page.evaluateHandle(() => document.activeElement);
+		await pressController(page, key);
+		await expect
+			.poll(() => page.evaluate((node) => document.activeElement !== node, before))
+			.toBe(true);
+	};
+	const moveTo = async (key: string, target: Locator) => {
+		for (let step = 0; step < 12; step += 1) {
+			if (await target.evaluate((node) => node === document.activeElement)) return;
+			await press(key);
+		}
+		await expect(target).toBeFocused();
+	};
+
+	const advanced = search.getByRole('button', { name: 'Advanced' });
+	await moveTo('ArrowRight', advanced);
+	await pressController(page, 'Enter');
+	await expect(advanced).toHaveAttribute('aria-pressed', 'true');
+	await expect(guide).toContainText('Select');
+	await settleMotion(page);
+	const reset = search.getByRole('button', { name: 'Reset filters' });
+	await reset.scrollIntoViewIfNeeded();
+	const resetBox = (await reset.boundingBox())!;
+	expect(resetBox.y + resetBox.height).toBeLessThanOrEqual((await guide.boundingBox())!.y + 0.5);
+	const species = search.getByRole('combobox', { name: 'Species' });
+	await moveTo('ArrowDown', species);
+	await pressController(page, 'Enter');
+	await expect(search.getByRole('listbox')).toBeVisible();
+	await press('ArrowDown');
+	await press('ArrowDown');
+	await pressController(page, 'Enter');
+	await expect(species).not.toHaveAttribute('data-combobox-value', '');
+	await expect(search.locator('.result-list button').first()).toBeVisible();
+
+	await pressController(page, 'Enter');
+	await expect(search.getByRole('listbox')).toBeVisible();
+	await pressController(page, 'Escape');
+	await expect(search.getByRole('listbox')).toHaveCount(0);
+	await expect(search).toBeVisible();
+
+	await pressController(page, 'Escape');
+	await expect(search).toBeHidden();
 	await expect(page.locator('#box-0-slot-0')).toBeFocused();
 });
