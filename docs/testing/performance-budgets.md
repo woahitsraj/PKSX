@@ -26,7 +26,7 @@ All values below are bytes, not KiB. Gzip uses Node's zlib level 9 independently
 
 | Group               |  Files | Baseline raw |   Raw limit | Baseline gzip |  Gzip limit |
 | ------------------- | -----: | -----------: | ----------: | ------------: | ----------: |
-| Application JS/CSS  |     49 |    2,797,362 |   3,080,000 |       405,153 |     450,000 |
+| Application JS/CSS  |     49 |    2,797,362 |   3,080,000 |       405,153 |     460,000 |
 | Both workers        |      2 |      549,215 |     610,000 |       178,913 |     200,000 |
 | PKHeX Engine        |     36 |   26,678,079 |  29,350,000 |     7,675,369 |   8,450,000 |
 | Sprite catalogs     | 13,535 |  104,044,975 | 110,000,000 |   102,357,649 | 108,000,000 |
@@ -47,7 +47,7 @@ After rebasing onto main commit `e9a38b9d6f26d1fe9f481971ae373550cd7d991b`, veri
 
 A second production build changed the total by +82 raw bytes and -8 gzip bytes, with identical file counts. Engine, sprite, and worker sizes were identical. Generated service-worker version and content hashes cause small application/HTML differences.
 
-Issue 267 (Switch between HOME and game sprites) adds the Game sprite style. It ships 9,852 Generation 1 to 5 front sprites, 8,330,645 raw / 8,456,790 gzip bytes. The sprite group grows from 95,714,330 to 104,044,975 raw bytes and from 93,900,902 to 102,357,649 gzip bytes, across 13,535 files. The total grows to 135,348,618 raw / 111,268,020 gzip bytes. The sprite limits are now 110,000,000 raw / 108,000,000 gzip and the total limits 143,000,000 raw / 117,000,000 gzip, which keeps the 5% allowance rounded up to 1,000,000 bytes. Application code stays within its unchanged limits: game sprite paths are left out of the inlined SvelteKit service-worker file list, and the service worker derives them from the 40 KB compact game sprite catalog.
+Issue 267 (Switch between HOME and game sprites) adds the Game sprite style. It ships 9,852 Generation 1 to 5 front sprites, 8,330,645 raw / 8,456,790 gzip bytes. The sprite group grows from 95,714,330 to 104,044,975 raw bytes and from 93,900,902 to 102,357,649 gzip bytes, across 13,535 files. The total grows to 135,348,618 raw / 111,268,020 gzip bytes. The sprite limits are now 110,000,000 raw / 108,000,000 gzip and the total limits 143,000,000 raw / 117,000,000 gzip, which keeps the 5% allowance rounded up to 1,000,000 bytes. Game sprite paths are left out of the inlined SvelteKit service-worker file list, and the service worker derives them from the 8,827-byte compact game sprite catalog. On `main` commit `c2f51ce`, application gzip measured 449,252 bytes, 748 bytes under its limit. The Game sprite style adds 3,480 gzip bytes (452,732 in total), mostly the compact catalog and its decoder, which both the app and the service worker need. The application gzip limit is therefore 460,000 bytes. The raw limit is unchanged and passes at 2,971,751 bytes.
 
 ## Navigation work budgets
 

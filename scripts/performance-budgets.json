@@ -2,7 +2,7 @@
 	"groups": {
 		"application": {
 			"raw": 3080000,
-			"gzip": 450000
+			"gzip": 460000
 		},
 		"workers": {
 			"raw": 610000,
