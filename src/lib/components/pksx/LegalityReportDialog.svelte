@@ -10,6 +10,7 @@
 		type AutoLegalState,
 		type PokemonActionState
 	} from '$lib/pksx/pokemon-actions';
+	import { publishTakeoverBack } from '$lib/pksx/app-chrome.svelte';
 	import AutoLegalReview from './AutoLegalReview.svelte';
 	import DelayedSpinner from './DelayedSpinner.svelte';
 
@@ -62,6 +63,10 @@
 	const applying = $derived(actionState.status === 'applying');
 	const canAutoLegal = $derived(Boolean(actionReady && report && !report.legal));
 	const canApplyAutoLegal = $derived(Boolean(autoLegalOperation(autoLegal)));
+
+	$effect(() =>
+		publishTakeoverBack(applying ? '' : autoLegal.status === 'loading' ? 'Cancel' : null)
+	);
 
 	onMount(() => {
 		void tick().then(() => {
