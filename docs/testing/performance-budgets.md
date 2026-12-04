@@ -26,12 +26,14 @@ All values below are bytes, not KiB. Gzip uses Node's zlib level 9 independently
 
 | Group               | Files | Baseline raw |   Raw limit | Baseline gzip |  Gzip limit |
 | ------------------- | ----: | -----------: | ----------: | ------------: | ----------: |
-| Application JS/CSS  |    49 |    2,797,362 |   3,080,000 |       405,153 |     450,000 |
+| Application JS/CSS  |    56 |    2,950,374 |   3,250,000 |       449,313 |     500,000 |
 | Both workers        |     2 |      549,215 |     610,000 |       178,913 |     200,000 |
 | PKHeX Engine        |    36 |   26,678,079 |  29,350,000 |     7,675,369 |   8,450,000 |
 | Sprite catalogs     | 3,683 |   95,714,330 | 101,000,000 |    93,900,902 |  99,000,000 |
 | Other shipped files |    23 |      867,437 |     960,000 |       532,632 |     590,000 |
 | Total               | 3,793 |  126,606,423 | 133,000,000 |   102,692,969 | 108,000,000 |
+
+The Application row was measured again on commit `2142d323b` with the same toolchain, after a review of the growth from 405,153 to 449,313 bytes gzip. The growth is feature code: Pokedex editing for more games, Advanced Search, the Controller Guide, haptics, and folder import. A check of the 25 largest files found no debug file and no new large dependency. About 120,000 bytes gzip of this group are the two sprite manifests, which were already in the first baseline. The other rows keep the first baseline.
 
 The largest application script is the Boxes route, 139,830 bytes gzip, with a 155,000-byte limit. This catches concentration in one script even if total code stays within budget.
 
