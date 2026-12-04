@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import { createPkhexEngine } from './pkhex-engine';
 import emeraldUrl from '../../../test-fixtures/save-files/bl1ndbeholder-pokemon-saves/emerald-011020251345.sav?url';
 import redUrl from '../../../test-fixtures/save-files/pkmds-blazor/pokemon-red.sav?url';
+import unboundUrl from '../../../test-fixtures/save-files/raj-pokemon-save-backups/gba/pokemon-unbound-2.1.1.1.sav?url';
 
 async function fixture(url: string) {
 	return new Uint8Array(await (await fetch(url)).arrayBuffer());
@@ -42,4 +43,15 @@ test('Search entries report the criteria a Generation 1 Save File cannot supply'
 		'originGame'
 	]);
 	expect(listed.value.entries.every((entry) => entry.nature === null)).toBe(true);
+});
+
+test('Search entries check Pokemon Unbound legality against Unbound rules', async () => {
+	const engine = await createPkhexEngine();
+	const bytes = await fixture(unboundUrl);
+	const listed = await engine.listSearchEntries(bytes, 'pokemon-unbound-2.1.1.1.sav', true);
+	if (!listed.ok) throw new Error(listed.error.message);
+
+	expect(listed.value.unavailable.map(({ criterion }) => criterion)).toEqual(['originGame']);
+	expect(listed.value.entries).toHaveLength(92);
+	expect(listed.value.entries.every((entry) => entry.legal === true)).toBe(true);
 });
