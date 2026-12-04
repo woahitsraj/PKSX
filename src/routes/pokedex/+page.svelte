@@ -20,7 +20,7 @@
 		getSaveFileEditCoordinator,
 		loadActiveWorkspaceFromSaves
 	} from '$lib/pksx/saves-cache';
-	import { resolveSpriteCatalogEntry } from '$lib/pksx/sprite-catalog';
+	import { resolvePokemonSpritePath } from '$lib/pksx/sprite-catalog';
 	import { getToastHost } from '$lib/pksx/toast/host.svelte';
 	import { pulse } from '$lib/pksx/haptics';
 
@@ -122,10 +122,12 @@
 	function spriteUrl(speciesId: number) {
 		// Some species, such as Meowstic, have only sex-specific sprites.
 		const identity = { speciesId, form: 0, isEgg: false, isShiny: false };
-		const entry =
-			resolveSpriteCatalogEntry({ ...identity, displaySex: 'default' }) ??
-			resolveSpriteCatalogEntry({ ...identity, displaySex: 'male' });
-		return entry ? asset(entry.path) : null;
+		const summary = workspace?.workspace.summary;
+		const context = summary ? { game: summary.gameVersion, format: summary.generation } : null;
+		const path =
+			resolvePokemonSpritePath({ ...identity, displaySex: 'default' }, context) ??
+			resolvePokemonSpritePath({ ...identity, displaySex: 'male' }, context);
+		return path ? asset(path) : null;
 	}
 
 	// Nearest rail control, only when the rail sits left of the list.
