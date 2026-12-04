@@ -19,6 +19,8 @@ export type FolderCandidate = {
 	trainer?: string;
 	/** Names the stored Save Files this file matches. */
 	match?: string;
+	/** The bytes equal a stored Save File's imported bytes. */
+	exactCopy?: boolean;
 	result?: { ok: true; save: StoredSaveFile } | { ok: false; error: string };
 };
 
@@ -66,15 +68,17 @@ export async function scanFolderFiles(
 			engine.loadSaveWorkspace(bytes, file.name, 0, { background: true }),
 			signal
 		);
-		if (result.ok)
+		if (result.ok) {
+			const matches = matchSaveImport(library, bytes, result.value.summary);
 			onCandidate({
 				...base,
 				status: 'recognized',
 				game: getSaveGameTitle(result.value.summary.gameVersion),
 				trainer: result.value.summary.trainerName,
-				match: describeSaveImportMatches(matchSaveImport(library, bytes, result.value.summary))
+				match: describeSaveImportMatches(matches),
+				exactCopy: matches.some((match) => match.exact)
 			});
-		else
+		} else
 			onCandidate({
 				...base,
 				status: result.error.code === 'unsupported-save' ? 'unsupported' : 'unreadable'

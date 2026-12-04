@@ -716,6 +716,14 @@ describe('Save File edit coordinator', () => {
 		expect(harness.backups.size).toBe(0);
 		expect(harness.workspaces.get(state.file.id)?.bytes).toEqual(new Uint8Array([5]));
 
+		vi.mocked(harness.storage.createBackup).mockRejectedValueOnce(new Error('disk full'));
+		await expect(edits.replaceImport(state.file, { ...input, allowDirty: true })).rejects.toThrow(
+			'disk full'
+		);
+		expect(harness.storage.replaceSave).not.toHaveBeenCalled();
+		expect(harness.imported.get(state.file.id)).toEqual(new Uint8Array([1]));
+		expect(harness.workspaces.get(state.file.id)?.bytes).toEqual(new Uint8Array([5]));
+
 		const replaced = await edits.replaceImport(state.file, { ...input, allowDirty: true });
 		expect(replaced).toMatchObject({ id: state.file.id, originalFileName: 'new.sav' });
 		expect(
