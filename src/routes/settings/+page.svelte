@@ -115,6 +115,7 @@
 
 	let route: HTMLElement;
 	let haptics = $state(true);
+	let hydrated = $state(false);
 	const summonedWorkflow = getSummonedWorkflowHost();
 	let appVersion = $state<string | null>(null);
 	let platform = $state<string | null>(null);
@@ -125,6 +126,7 @@
 
 	onMount(() => {
 		haptics = hapticsEnabled();
+		hydrated = true;
 		void loadMetadata();
 		queueMicrotask(() => focusStop(rememberedStop, rememberedThemeControl));
 	});
@@ -226,7 +228,7 @@
 	class="settings-route pksx-density-container"
 	aria-labelledby="screen-title"
 	data-destination-root="settings"
-	data-initial-state="ready"
+	data-initial-state={hydrated ? 'ready' : 'loading'}
 	inert={summonedWorkflow.active !== null}
 	onfocusin={handleFocusIn}
 	{@attach settingsZone}
