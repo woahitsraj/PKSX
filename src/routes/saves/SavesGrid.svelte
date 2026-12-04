@@ -117,6 +117,8 @@
 	);
 
 	const searching = $derived(query.trim() !== '');
+	const hiddenSaveFiles = $derived(saveFiles.filter((file) => file.hidden));
+	const libraryCount = $derived(saveFiles.length - hiddenSaveFiles.length);
 
 	const targets = $derived<SavesTarget[]>([
 		...visibleSaveFiles.map((saveFile) => ({ kind: 'save-file' as const, id: saveFile.id })),
@@ -647,7 +649,7 @@
 	}
 
 	function openAddSaves() {
-		if (!folderLinking && !folderScanning) return openImportPicker();
+		if (!folderLinking && !folderScanning && !hiddenSaveFiles.length) return openImportPicker();
 		if (
 			busyTarget ||
 			!summonedWorkflow.open('add-saves-menu', { type: 'control', id: 'saves-target-import' })
@@ -929,6 +931,7 @@
 				else if (menuIndex === 3) openBackups();
 				else if (menuIndex === 4) void runSourceAction();
 				else if (menuIndex === 5) requestRename();
+				else if (menuIndex === 6) void hideSave();
 				else void requestDelete();
 			}
 			return;
@@ -937,7 +940,7 @@
 		menuIndex = Math.max(
 			0,
 			Math.min(
-				deleteOpen ? 1 : 5,
+				deleteOpen ? 1 : 6,
 				!deleteOpen && !menuSource && menuIndex + offset === 4
 					? offset > 0
 						? 5
@@ -1044,6 +1047,38 @@
 		summonedWorkflow.dismiss();
 		menuIndex = 5;
 		void focusMenuCommand(5);
+	}
+
+	async function setHidden(file: StoredSaveFile, hidden: boolean, preferredTarget: SavesTarget) {
+		busyTarget = file.id;
+		try {
+			const updated = await storage.setSaveHidden(file.id, hidden);
+			pulse('success');
+			const workspace = getCachedActiveWorkspace();
+			if (workspace?.file.id === file.id) publishActiveWorkspace({ ...workspace, file: updated });
+			summonedWorkflow.closeAll();
+			menuSaveFileId = null;
+			menuReturnTarget = null;
+			await refreshSaves({ preferredTarget, focus: true });
+			if (hidden) toastHost.success(displayName(file) + ' hidden.');
+		} catch (error) {
+			toastHost.error(getErrorMessage(error));
+		} finally {
+			busyTarget = null;
+		}
+	}
+
+	async function hideSave() {
+		const file = menuSaveFile;
+		if (!file || busyTarget) return;
+		const fallback = deleteSavesTarget(currentTargets(), { kind: 'save-file', id: file.id });
+		await setHidden(file, true, fallback);
+	}
+
+	async function unhideSave(file: StoredSaveFile) {
+		if (busyTarget) return;
+		query = '';
+		await setHidden(file, false, { kind: 'save-file', id: file.id });
 	}
 
 	function updateLibrary(nextQuery = query, nextSort = sort) {
@@ -1184,18 +1219,14 @@
 		<header class="library-bar">
 			<div class="library-title">
 				<h1 id="saves-title">Saves</h1>
-				<p
-					class="library-count"
-					role="status"
-					style:--count-digits={String(saveFiles.length).length}
-				>
+				<p class="library-count" role="status" style:--count-digits={String(libraryCount).length}>
 					{#if searching}
-						{visibleSaveFiles.length} of {saveFiles.length}<span class="sr-only">
+						{visibleSaveFiles.length} of {libraryCount}<span class="sr-only">
 							Save Files match</span
 						>
-					{:else if !catalogLoading && saveFiles.length > 0}
-						{saveFiles.length}<span class="count-unit"
-							>{saveFiles.length === 1 ? ' Save File' : ' Save Files'}</span
+					{:else if !catalogLoading && libraryCount > 0}
+						{libraryCount}<span class="count-unit"
+							>{libraryCount === 1 ? ' Save File' : ' Save Files'}</span
 						>
 					{/if}
 				</p>
@@ -1284,6 +1315,12 @@
 			{#if searching && visibleSaveFiles.length === 0}
 				<p class="no-matches">
 					No name, game, trainer or filename contains <strong>“{query.trim()}”</strong>.
+				</p>
+			{:else if !catalogLoading && libraryCount === 0 && hiddenSaveFiles.length > 0}
+				<p class="no-matches">
+					Every Save File is hidden. Show them from <strong
+						>{folderLinking ? 'Add saves' : 'Import a Save File'}</strong
+					>.
 				</p>
 			{/if}
 			<div
@@ -1502,6 +1539,7 @@
 			: undefined}
 		onSourceAction={() => void runSourceAction()}
 		onRename={requestRename}
+		onHide={() => void hideSave()}
 		onDelete={() => (deleteOpen ? void confirmDelete() : void requestDelete())}
 		onCancelDelete={cancelDelete}
 		onClose={dismissSaveFileWorkflow}
@@ -1520,6 +1558,9 @@
 		onScanFolder={folderScanning ? () => closeAddSaves(openFolderPicker) : undefined}
 		onScan={() => (discovery.scanning ? discovery.cancel() : void discovery.scan(undefined, true))}
 		onUnlink={(folder) => void discovery.unlink(folder)}
+		hidden={hiddenSaveFiles}
+		onUnhide={(file) => void unhideSave(file)}
+		onOpenHidden={(file) => void activateSaveFile(file, 'boxes')}
 		onClose={() => closeAddSaves()}
 	/>
 {/if}
