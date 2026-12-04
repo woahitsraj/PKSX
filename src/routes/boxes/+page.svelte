@@ -5343,7 +5343,7 @@
 		const request = (autoLegalRequest += 1);
 		autoLegal = { status: 'loading' };
 		await tick();
-		document.getElementById('auto-legal-back')?.focus();
+		requestFocus('auto-legal-back');
 		try {
 			const result = await requestAutoLegalPreview(activeEngine, context.target);
 			if (request !== autoLegalRequest) return;
@@ -5355,21 +5355,23 @@
 			autoLegal = { status: 'error', message: getErrorMessage(error) };
 		}
 		await tick();
-		(
-			document.getElementById('auto-legal-apply') ?? document.getElementById('auto-legal-back')
-		)?.focus();
+		requestFocus(
+			() =>
+				document.getElementById('auto-legal-apply') ?? document.getElementById('auto-legal-back')
+		);
 	}
 
 	function leaveAutoLegal() {
 		if (pokemonAction.status === 'applying') return;
 		autoLegalRequest += 1;
 		autoLegal = { status: 'idle' };
-		void tick().then(() => {
-			(
-				document.getElementById('legality-auto-legal') ??
-				document.getElementById('legality-report-close')
-			)?.focus();
-		});
+		void tick().then(() =>
+			requestFocus(
+				() =>
+					document.getElementById('legality-auto-legal') ??
+					document.getElementById('legality-report-close')
+			)
+		);
 	}
 
 	async function applyAutoLegal() {
@@ -5379,11 +5381,12 @@
 		autoLegalRequest += 1;
 		autoLegal = { status: 'idle' };
 		await tick();
-		(
-			document.getElementById('legality-quick-fix-apply') ??
-			document.getElementById('legality-auto-legal') ??
-			document.getElementById('legality-report-close')
-		)?.focus();
+		requestFocus(
+			() =>
+				document.getElementById('legality-quick-fix-apply') ??
+				document.getElementById('legality-auto-legal') ??
+				document.getElementById('legality-report-close')
+		);
 	}
 
 	async function applyLegalityFix(fixId: string) {

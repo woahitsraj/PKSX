@@ -57,7 +57,7 @@ PKSX is a Svelte/Capacitor app, but its save-editing behavior should stay closel
 - Purpose: Plugin ecosystem around PKHeX, including automation such as legality helpers.
 - Maintained fork: https://github.com/santacrab2/PKHeX-Plugins. Its tags match `PKHeX.Core` versions.
 - PKSX rule:
-  - Auto Legal builds `PKHeX.Core.AutoMod` from source in `engine/vendor`. See [ADR 0023](../adr/0023-repair-legality-with-automod-candidates.md). Other plugins remain future work unless an issue includes them.
+  - Auto Legal builds `PKHeX.Core.AutoMod` from source in `engine/vendor`. See [ADR 0024](../adr/0024-repair-legality-with-automod-candidates.md). Other plugins remain future work unless an issue includes them.
 
 ## Local source preference
 

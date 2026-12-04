@@ -1,6 +1,6 @@
 # Auto Legal repair audit
 
-Issue: https://github.com/woahitsraj/pksx/issues/286. Policy: [ADR 0023](../adr/0023-repair-legality-with-automod-candidates.md).
+Issue: https://github.com/woahitsraj/pksx/issues/286. Policy: [ADR 0024](../adr/0024-repair-legality-with-automod-candidates.md).
 
 This audit sorts PKHeX legality findings (`CheckIdentifier` in PKHeX.Core 26.5.5) by what Auto Legal can do with them. The engine code is `engine/Pksx.Pkhex.Engine/PkhexEngineExports.AutoLegal.cs`. The fixture tests are in `src/lib/engine/auto-legal.engine.browser.spec.ts` and run in the published browser WebAssembly bundle.
 
@@ -21,7 +21,7 @@ Auto Legal does not make these choices. The result is unresolved, and the reason
 | Finding                                                                           | Why                                                                                                           | Evidence                                                                                      |
 | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
 | `Evolution` or `Level` that no encounter allows at this level                     | A repair must change the level or the species. Both are the user's choice.                                    | Test "leaves a Pokemon with an unrepairable finding unchanged": a level 5 Pikachu in Emerald. |
-| `Shiny` for a shiny-locked encounter, `Trainer` for a fixed-trainer gift or trade | A repair must change the shiny state or the original trainer. The engine refuses identity changes (ADR 0023). | `IdentityChange` in the engine.                                                               |
+| `Shiny` for a shiny-locked encounter, `Trainer` for a fixed-trainer gift or trade | A repair must change the shiny state or the original trainer. The engine refuses identity changes (ADR 0024). | `IdentityChange` in the engine.                                                               |
 | `Form`, `Nickname`, `Language`, `HeldItem` that conflict with every encounter     | AutoMod keeps the requested form, nickname, language and item. A legal result needs a different value.        | AutoMod returns `Failed`; the engine reports no legal encounter.                              |
 
 ## Cannot be repaired
@@ -46,4 +46,4 @@ AutoMod throws on some Pokemon, for example the hacked Platinum Pokemon in Box 3
 - Show a choice for level or species changes instead of leaving them unresolved.
 - Stop a running AutoMod attempt at once. Today Cancel ends the review, but the engine worker finishes the attempt first. A separate worker or a cancellation hook in AutoMod would fix this.
 - Add fixtures for Generation 1 and 2, Legends: Arceus, Scarlet and Violet, and for `Geography`, `Memory`, `GVs` and `AVs` findings one by one.
-- Batch repair (issue 387) and Showdown generation (issue 388) reuse `RepairToLegal` and the AutoMod settings in ADR 0023.
+- Batch repair (issue 387) and Showdown generation (issue 388) reuse `RepairToLegal` and the AutoMod settings in ADR 0024.
