@@ -138,7 +138,7 @@
 			controller.signal,
 			(candidate) => {
 				candidates.push(candidate);
-				if (candidate.status === 'recognized') selected[candidate.path] = true;
+				if (candidate.status === 'recognized') selected[candidate.path] = !candidate.exactCopy;
 			}
 		)
 			.then((value) => (rejected = value))

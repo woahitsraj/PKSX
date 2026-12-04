@@ -5,7 +5,7 @@ PKSX is an offline-first Pokemon save management app that uses PKHeX-compatible 
 ## Language
 
 **Save File**:
-A Pokemon save file imported into PKSX with immutable baseline bytes, to inspect, back up, edit, and export.
+A Pokemon save file imported into PKSX with baseline bytes that change only through a confirmed Replace Existing, to inspect, back up, edit, and export.
 _Avoid_: ROM, game file
 
 **Supported Save File**:
