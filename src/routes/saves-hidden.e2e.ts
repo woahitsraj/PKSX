@@ -184,6 +184,9 @@ test.describe('hidden Save Files', () => {
 			'aria-activedescendant',
 			await card.evaluate((node) => node.closest('.save-card')!.id)
 		);
+		await addSaves.click();
+		await expect(showHidden).toBeVisible();
+		await pressController(page, 'Escape');
 		await reloadRoute(page);
 		await expect(card).toBeVisible();
 		await addSaves.tap();

@@ -47,12 +47,12 @@
 					{
 						id: 'unhide-' + file.id,
 						label: 'Unhide ' + getSaveDisplayName(file),
-						run: () => onUnhide(file)
+						run: () => leave(onUnhide, file)
 					},
 					{
 						id: 'open-' + file.id,
 						label: 'Open ' + getSaveDisplayName(file) + ' in Boxes',
-						run: () => onOpenHidden(file)
+						run: () => leave(onOpenHidden, file)
 					}
 				])
 			: [{ id: 'back', label: 'Back', run: back }]
@@ -122,6 +122,11 @@
 	function show(value: boolean, at = 0) {
 		showingHidden = value;
 		void focus(at);
+	}
+
+	function leave(action: (file: StoredSaveFile) => void, file: StoredSaveFile) {
+		showingHidden = false;
+		action(file);
 	}
 
 	function back() {
