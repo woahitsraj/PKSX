@@ -386,7 +386,7 @@ it('hides to a surviving neighbor and unhides back to the restored card', async 
 	const show = page.getByRole('button', { name: /Show hidden saves/ });
 	await expect.element(show).toBeVisible();
 	(show.element() as HTMLButtonElement).click();
-	await expect.poll(() => fakes.host?.active?.kind).toBe('hidden-saves-menu');
+	await expect.element(page.getByRole('heading', { name: 'Hidden saves' })).toBeVisible();
 	container.querySelector<HTMLButtonElement>('[aria-label="Unhide b.sav"]')!.click();
 	await expect.poll(() => container.querySelectorAll('.save-card').length).toBe(1);
 	expect(fakes.host.active).toBeNull();

@@ -145,11 +145,16 @@ test.describe('hidden Save Files', () => {
 			hidden.getByRole('button', { name: 'Unhide emerald-011020251345.sav' })
 		).toBeFocused();
 		await pressController(page, 'Escape');
-		await expect(hidden).toHaveCount(0);
+		await expect(showHidden).toBeFocused();
+		await pressController(page, 'Escape');
+		await expect(showHidden).toHaveCount(0);
 		await onImport();
 		await show();
-		await page.locator('.edge-menu-backdrop:not([inert])').tap({ position: { x: 8, y: 8 } });
-		await expect(hidden).toHaveCount(0);
+		const backdrop = page.locator('.edge-menu-backdrop:not([inert])');
+		await backdrop.tap({ position: { x: 8, y: 8 } });
+		await expect(showHidden).toBeFocused();
+		await backdrop.tap({ position: { x: 8, y: 8 } });
+		await expect(showHidden).toHaveCount(0);
 		await onImport();
 
 		await show();
@@ -185,9 +190,11 @@ test.describe('hidden Save Files', () => {
 		await expect(showHidden).toContainText('None hidden');
 		await showHidden.tap();
 		await expect(hidden.getByText('No Save Files are hidden.')).toBeVisible();
-		await expect(hidden.getByRole('button', { name: 'Close', exact: true })).toBeFocused();
+		await expect(hidden.getByRole('button', { name: 'Back', exact: true })).toBeFocused();
 		await pressController(page, 'Enter');
-		await expect(hidden).toHaveCount(0);
+		await expect(showHidden).toBeFocused();
+		await pressController(page, 'Escape');
+		await expect(showHidden).toHaveCount(0);
 		const after = await readArtifacts(page);
 		expect(after).toEqual(before);
 		expect(after.bytes).toEqual(Array.from(await readFile(fixture)));

@@ -21,7 +21,6 @@
 	import StorageBackupMenu from '$lib/components/pksx/StorageBackupMenu.svelte';
 	import AddSavesMenu from '$lib/components/pksx/AddSavesMenu.svelte';
 	import FolderImport from '$lib/components/pksx/FolderImport.svelte';
-	import HiddenSavesMenu from '$lib/components/pksx/HiddenSavesMenu.svelte';
 	import { supportsFolderSelection } from '$lib/pksx/folder-import';
 	import { folderOf, supportsSaveFolders } from '$lib/pksx/linked-save-folders';
 	import { recoveryBackupId } from '$lib/pksx/linked-save-sources/runtime';
@@ -143,7 +142,6 @@
 	const renameOpen = $derived(summonedWorkflow.active?.kind === 'save-file-rename');
 	const deleteOpen = $derived(summonedWorkflow.active?.kind === 'save-file-delete');
 	const addSavesOpen = $derived(summonedWorkflow.active?.kind === 'add-saves-menu');
-	const hiddenSavesOpen = $derived(summonedWorkflow.active?.kind === 'hidden-saves-menu');
 	const folderLinking = supportsSaveFolders();
 	const folderImportOpen = $derived(summonedWorkflow.active?.kind === 'folder-import');
 	let folderScanning = $state<boolean | null>(null);
@@ -351,7 +349,7 @@
 		) {
 			return;
 		}
-		if (addSavesOpen || folderImportOpen || hiddenSavesOpen) return;
+		if (addSavesOpen || folderImportOpen) return;
 		if (!summonedWorkflow.active && searchControls?.contains(document.activeElement)) {
 			handleSearchKeydown(event);
 			return;
@@ -1097,17 +1095,6 @@
 		await setHidden(file, false, { kind: 'save-file', id: file.id });
 	}
 
-	function openHiddenSaves() {
-		if (busyTarget) return;
-		summonedWorkflow.open('hidden-saves-menu', { type: 'control', id: 'saves-target-import' });
-	}
-
-	function closeHiddenSaves() {
-		if (busyTarget) return;
-		summonedWorkflow.dismiss();
-		chooseTarget({ kind: 'import' });
-	}
-
 	function updateLibrary(nextQuery = query, nextSort = sort) {
 		query = nextQuery;
 		sort = nextSort;
@@ -1585,8 +1572,9 @@
 		onScanFolder={folderScanning ? () => closeAddSaves(openFolderPicker) : undefined}
 		onScan={() => (discovery.scanning ? discovery.cancel() : void discovery.scan(undefined, true))}
 		onUnlink={(folder) => void discovery.unlink(folder)}
-		hiddenCount={hiddenSaveFiles.length}
-		onShowHidden={() => closeAddSaves(openHiddenSaves)}
+		hidden={hiddenSaveFiles}
+		onUnhide={(file) => void unhideSave(file)}
+		onOpenHidden={(file) => void activateSaveFile(file, 'boxes')}
 		onClose={() => closeAddSaves()}
 	/>
 {/if}
@@ -1596,16 +1584,6 @@
 		files={folderFiles}
 		onImported={(saves) => void finishFolderImport(saves)}
 		onClose={closeFolderImport}
-	/>
-{/if}
-
-{#if hiddenSavesOpen}
-	<HiddenSavesMenu
-		files={hiddenSaveFiles}
-		busy={busyTarget !== null}
-		onUnhide={(file) => void unhideSave(file)}
-		onOpen={(file) => void activateSaveFile(file, 'boxes')}
-		onClose={closeHiddenSaves}
 	/>
 {/if}
 
