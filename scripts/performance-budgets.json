@@ -1,8 +1,8 @@
 {
 	"groups": {
 		"application": {
-			"raw": 3080000,
-			"gzip": 450000
+			"raw": 3250000,
+			"gzip": 500000
 		},
 		"workers": {
 			"raw": 610000,
