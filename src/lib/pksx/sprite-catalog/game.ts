@@ -17,9 +17,15 @@ const families = new Map<string, GameFamily>(
 function familyKeys({ variants, eggs }: GameCatalogFamily) {
 	return Object.entries(variants)
 		.flatMap(([variant, tokens]) =>
-			tokens.split(' ').map((token) => {
-				const [species, form = '0'] = token.split('-');
-				return `${species.padStart(4, '0')}-${form.padStart(2, '0')}-${variant}`;
+			tokens.split(' ').flatMap((token) => {
+				const [species, form = 0] = token.split('-').map(Number);
+				const [first, last = first] = token.split('~').map(Number);
+				const ids = token.includes('~')
+					? Array.from({ length: last - first + 1 }, (_, index) => first + index)
+					: [species];
+				return ids.map(
+					(id) => `${String(id).padStart(4, '0')}-${String(form).padStart(2, '0')}-${variant}`
+				);
 			})
 		)
 		.concat(eggs);

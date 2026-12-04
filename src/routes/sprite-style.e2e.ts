@@ -46,6 +46,8 @@ test('Settings chooses the Sprite style with Controller Focus and keeps it after
 
 	await expect(page.getByRole('button', { name: 'Use light theme' })).toBeFocused();
 	await page.keyboard.press('ArrowDown');
+	await expect(page.getByRole('button', { name: 'Turn haptics on' })).toBeFocused();
+	await page.keyboard.press('ArrowDown');
 	await expect(home).toBeFocused();
 	await page.keyboard.press('ArrowRight');
 	await expect(game).toBeFocused();

@@ -180,6 +180,11 @@ async function acquire(localRoot: string | null) {
 		totals: { assetCount: 0, rawBytes: 0, gzipBytes: 0 },
 		families: {}
 	};
+	const missing = families.filter(
+		(family) => !existsSync(path.join(root, 'sprites/pokemon/versions', family.directory))
+	);
+	if (missing.length)
+		throw new Error(`Checkout lacks ${missing.map((f) => f.directory).join(', ')}.`);
 	await rm(staticRoot, { recursive: true, force: true });
 
 	for (const family of families) {
@@ -279,7 +284,7 @@ function addTotals(report: Report) {
 	}
 }
 
-// Compact runtime shape: per variant, space-separated `species` or `species-form` tokens.
+// Compact runtime shape: per variant, space-separated `first~last` species ranges or `species-form` tokens.
 function runtimeManifest(report: Report) {
 	return Object.fromEntries(
 		Object.entries(report.families).map(([id, family]) => {
@@ -295,11 +300,22 @@ function runtimeManifest(report: Report) {
 				(variantTokens[match[3]] ??= []).push(`${Number(match[1])}${form ? `-${form}` : ''}`);
 			}
 			const variants = Object.fromEntries(
-				Object.entries(variantTokens).map(([variant, tokens]) => [variant, tokens.join(' ')])
+				Object.entries(variantTokens).map(([variant, tokens]) => [variant, compact(tokens)])
 			);
 			return [id, { generation: family.generation, variants, eggs }];
 		})
 	);
+}
+
+function compact(tokens: string[]) {
+	const species = tokens.filter((token) => !token.includes('-')).map(Number);
+	const ranges: string[] = [];
+	for (const id of species.sort((left, right) => left - right)) {
+		const last = ranges.at(-1)?.split('~');
+		if (last && Number(last.at(-1)) === id - 1) ranges[ranges.length - 1] = `${last[0]}~${id}`;
+		else ranges.push(String(id));
+	}
+	return [...ranges, ...tokens.filter((token) => token.includes('-'))].join(' ');
 }
 
 async function writeOutputs(report: Report) {
