@@ -15,6 +15,8 @@
 		onScanFolder?: () => void;
 		onScan: () => void;
 		onUnlink: (folder: FolderLink) => void;
+		hiddenCount: number;
+		onShowHidden: () => void;
 		onClose: () => void;
 	}
 
@@ -29,6 +31,8 @@
 		onScanFolder,
 		onScan,
 		onUnlink,
+		hiddenCount,
+		onShowHidden,
 		onClose
 	}: Props = $props();
 
@@ -57,6 +61,13 @@
 					}
 				]
 			: []),
+		{
+			id: 'hidden',
+			label: 'Show hidden saves',
+			detail: hiddenCount ? hiddenCount + ' hidden' : 'None hidden',
+			mark: hiddenCount ? String(hiddenCount) : undefined,
+			run: onShowHidden
+		},
 		...(folders.length
 			? [{ id: 'scan', label: scanning ? 'Stop scan' : 'Scan again', run: onScan }]
 			: []),
@@ -109,7 +120,7 @@
 					id={`add-saves-command-${position}`}
 					type="button"
 					class:controller-focused={index === position}
-					disabled={busy && command.id !== 'scan'}
+					disabled={busy && command.id !== 'scan' && command.id !== 'hidden'}
 					onfocus={() => (index = position)}
 					onclick={command.run}
 				>

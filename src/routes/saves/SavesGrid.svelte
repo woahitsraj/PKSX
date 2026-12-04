@@ -22,7 +22,6 @@
 	import AddSavesMenu from '$lib/components/pksx/AddSavesMenu.svelte';
 	import FolderImport from '$lib/components/pksx/FolderImport.svelte';
 	import HiddenSavesMenu from '$lib/components/pksx/HiddenSavesMenu.svelte';
-	import { requestFocus } from '$lib/pksx/focus-owner';
 	import { supportsFolderSelection } from '$lib/pksx/folder-import';
 	import { folderOf, supportsSaveFolders } from '$lib/pksx/linked-save-folders';
 	import { recoveryBackupId } from '$lib/pksx/linked-save-sources/runtime';
@@ -660,7 +659,7 @@
 	}
 
 	function openAddSaves() {
-		if (!folderLinking && !folderScanning) return openImportPicker();
+		if (!folderLinking && !folderScanning && !hiddenSaveFiles.length) return openImportPicker();
 		if (
 			busyTarget ||
 			!summonedWorkflow.open('add-saves-menu', { type: 'control', id: 'saves-target-import' })
@@ -1100,13 +1099,13 @@
 
 	function openHiddenSaves() {
 		if (busyTarget) return;
-		summonedWorkflow.open('hidden-saves-menu', { type: 'control', id: 'saves-hidden' });
+		summonedWorkflow.open('hidden-saves-menu', { type: 'control', id: 'saves-target-import' });
 	}
 
 	function closeHiddenSaves() {
 		if (busyTarget) return;
 		summonedWorkflow.dismiss();
-		requestFocus('saves-hidden');
+		chooseTarget({ kind: 'import' });
 	}
 
 	function updateLibrary(nextQuery = query, nextSort = sort) {
@@ -1139,7 +1138,6 @@
 		return {
 			field,
 			sortGroup,
-			hiddenToggle: searchControls.querySelector<HTMLElement>('.hidden-toggle')!,
 			stacked: sortGroup.getBoundingClientRect().bottom <= field.getBoundingClientRect().top
 		};
 	}
@@ -1152,25 +1150,24 @@
 			(event.relatedTarget instanceof Node && searchControls.contains(event.relatedTarget))
 		)
 			return;
-		const { field, sortGroup, hiddenToggle, stacked } = libraryControls();
+		const { field, sortGroup, stacked } = libraryControls();
 		if (!stacked) return;
 		const buttons = sortGroup.querySelectorAll<HTMLButtonElement>('button');
 		if (direction === 'forward' && event.target === field) buttons[0]?.focus();
 		else if (direction === 'backward' && (event.target === buttons[1] || event.target === field))
-			hiddenToggle.focus();
+			(searchControls.querySelector<HTMLButtonElement>('.search-clear') ?? field).focus();
 	}
 
 	function handleSearchKeydown(event: KeyboardEvent) {
 		const active = document.activeElement;
-		const { field, sortGroup, hiddenToggle, stacked } = libraryControls();
+		const { field, sortGroup, stacked } = libraryControls();
 		const inSort = sortGroup.contains(active);
 		if (event.key === 'Tab' && stacked) {
 			const clear = searchControls.querySelector<HTMLButtonElement>('.search-clear');
 			const controls = [
 				...sortGroup.querySelectorAll<HTMLElement>('button'),
 				field,
-				...(clear ? [clear] : []),
-				hiddenToggle
+				...(clear ? [clear] : [])
 			];
 			const index = controls.findIndex((node) => node === active);
 			const next = controls[index + (event.shiftKey ? -1 : 1)];
@@ -1294,20 +1291,6 @@
 						</button>
 					{/if}
 				</div>
-				<button
-					id="saves-hidden"
-					type="button"
-					class="hidden-toggle"
-					aria-label={'Show hidden saves' +
-						(hiddenSaveFiles.length ? ', ' + hiddenSaveFiles.length + ' hidden' : '')}
-					onclick={openHiddenSaves}
-				>
-					<svg viewBox="0 0 16 16" aria-hidden="true">
-						<path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8 12.1 12.5 8 12.5 1.5 8 1.5 8Z" />
-						<path d="m2.5 13.5 11-11" />
-					</svg>
-					{#if hiddenSaveFiles.length}<span aria-hidden="true">{hiddenSaveFiles.length}</span>{/if}
-				</button>
 				<div class="sort-toggle" role="group" aria-label="Sort">
 					<button
 						type="button"
@@ -1362,7 +1345,9 @@
 				</p>
 			{:else if !catalogLoading && libraryCount === 0 && hiddenSaveFiles.length > 0}
 				<p class="no-matches">
-					Every Save File is hidden. Choose <strong>Show hidden saves</strong> to open or unhide one.
+					Every Save File is hidden. Choose <strong
+						>{folderLinking ? 'Add saves' : 'Import a Save File'}</strong
+					>, then <strong>Show hidden saves</strong>, to open or unhide one.
 				</p>
 			{/if}
 			<div
@@ -1600,6 +1585,8 @@
 		onScanFolder={folderScanning ? () => closeAddSaves(openFolderPicker) : undefined}
 		onScan={() => (discovery.scanning ? discovery.cancel() : void discovery.scan(undefined, true))}
 		onUnlink={(folder) => void discovery.unlink(folder)}
+		hiddenCount={hiddenSaveFiles.length}
+		onShowHidden={() => closeAddSaves(openHiddenSaves)}
 		onClose={() => closeAddSaves()}
 	/>
 {/if}
@@ -1650,8 +1637,8 @@
 	.library-bar {
 		min-height: var(--pksx-control-height);
 		display: grid;
-		grid-template-columns: minmax(max-content, 1fr) minmax(8rem, 22rem) auto auto;
-		grid-template-areas: 'title search hidden sort';
+		grid-template-columns: minmax(max-content, 1fr) minmax(8rem, 22rem) auto;
+		grid-template-areas: 'title search sort';
 		align-items: center;
 		gap: var(--pksx-space-2);
 	}
@@ -1823,43 +1810,7 @@
 		color: color-mix(in srgb, var(--rust), var(--ink) 25%);
 	}
 
-	.hidden-toggle {
-		grid-area: hidden;
-		min-width: var(--pksx-control-height);
-		min-height: var(--pksx-control-height);
-		display: inline-flex;
-		align-items: center;
-		justify-content: center;
-		gap: var(--pksx-space-1);
-		padding: 0 var(--pksx-space-2);
-		border: 0;
-		border-radius: var(--pksx-radius-medium);
-		background: var(--paper-deep);
-		box-shadow: inset 0 0 0 var(--pksx-border-width) var(--rule);
-		color: var(--ink-soft);
-		font: 700 var(--pksx-type-label) / 1 var(--pksx-font-mono);
-		cursor: pointer;
-	}
-
-	.hidden-toggle svg {
-		width: var(--pksx-icon-size);
-		height: var(--pksx-icon-size);
-		fill: none;
-		stroke: currentColor;
-		stroke-width: 1.5;
-		stroke-linecap: round;
-	}
-
-	.hidden-toggle:hover {
-		color: var(--ink);
-	}
-
-	.hidden-toggle:active {
-		background-color: var(--rust-wash);
-	}
-
 	.search-clear:focus-visible,
-	.hidden-toggle:focus-visible,
 	.sort-toggle button:focus-visible {
 		outline: var(--pksx-focus-ring) solid var(--rust);
 		outline-offset: 0;
@@ -1879,10 +1830,10 @@
 
 	@container pksx-density (max-width: 559px) {
 		.library-bar {
-			grid-template-columns: minmax(0, 1fr) auto auto;
+			grid-template-columns: minmax(0, 1fr) auto;
 			grid-template-areas:
-				'title sort sort'
-				'search search hidden';
+				'title sort'
+				'search search';
 		}
 
 		.library-count {

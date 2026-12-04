@@ -382,9 +382,11 @@ it('hides to a surviving neighbor and unhides back to the restored card', async 
 	await hide(second);
 	await expect.poll(() => container.textContent).toContain('Every Save File is hidden');
 	expect(grid.getAttribute('aria-activedescendant')).toBe('saves-target-pokemon-storage');
-	container.querySelector<HTMLButtonElement>('#saves-hidden')!.click();
-	await tick();
-	expect(fakes.host.active?.kind).toBe('hidden-saves-menu');
+	container.querySelector<HTMLButtonElement>('[aria-label="Add saves"]')!.click();
+	const show = page.getByRole('button', { name: /Show hidden saves/ });
+	await expect.element(show).toBeVisible();
+	(show.element() as HTMLButtonElement).click();
+	await expect.poll(() => fakes.host?.active?.kind).toBe('hidden-saves-menu');
 	container.querySelector<HTMLButtonElement>('[aria-label="Unhide b.sav"]')!.click();
 	await expect.poll(() => container.querySelectorAll('.save-card').length).toBe(1);
 	expect(fakes.host.active).toBeNull();
@@ -428,10 +430,7 @@ it('retains target identity through filtering and sorting and keeps empty-result
 	clear.focus();
 	const arrow = (key: string) => window.dispatchEvent(new KeyboardEvent('keydown', { key }));
 	arrow('ArrowRight');
-	expect(document.activeElement?.id).toBe('saves-hidden');
-	arrow('ArrowRight');
 	expect(document.activeElement?.getAttribute('aria-pressed')).toBe('false');
-	arrow('ArrowLeft');
 	arrow('ArrowLeft');
 	expect(document.activeElement).toBe(clear);
 	clear.click();

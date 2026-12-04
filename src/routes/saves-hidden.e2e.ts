@@ -115,12 +115,30 @@ test.describe('hidden Save Files', () => {
 
 		await loadRoute(page, '/');
 		await expect(card).toHaveCount(0);
-		const show = page.getByRole('button', { name: 'Show hidden saves, 1 hidden' });
+		const addSaves = page.locator('#saves-target-import button');
+		const showHidden = page
+			.getByRole('dialog', { name: 'Add saves' })
+			.getByRole('button', { name: /Show hidden saves/ });
+		const show = async () => {
+			await addSaves.tap();
+			await showHidden.tap();
+		};
+		const onImport = async () => {
+			await expect(grid).toBeFocused();
+			await expect(grid).toHaveAttribute('aria-activedescendant', 'saves-target-import');
+		};
 		await expect(grid).toBeFocused();
-		await pressController(page, 'ArrowUp');
-		await expect(page.getByRole('searchbox', { name: 'Search Saves' })).toBeFocused();
 		await pressController(page, 'ArrowRight');
-		await expect(show).toBeFocused();
+		await onImport();
+		await pressController(page, 'Enter');
+		await expect(showHidden).toContainText('1 hidden');
+		for (
+			let step = 0;
+			step < 4 && !(await showHidden.evaluate((node) => node === document.activeElement));
+			step++
+		)
+			await pressController(page, 'ArrowDown');
+		await expect(showHidden).toBeFocused();
 		await pressController(page, 'Enter');
 		const hidden = page.getByRole('dialog', { name: 'Hidden saves' });
 		await expect(
@@ -128,13 +146,13 @@ test.describe('hidden Save Files', () => {
 		).toBeFocused();
 		await pressController(page, 'Escape');
 		await expect(hidden).toHaveCount(0);
-		await expect(show).toBeFocused();
-		await show.tap();
+		await onImport();
+		await show();
 		await page.locator('.edge-menu-backdrop:not([inert])').tap({ position: { x: 8, y: 8 } });
 		await expect(hidden).toHaveCount(0);
-		await expect(show).toBeFocused();
+		await onImport();
 
-		await show.tap();
+		await show();
 		await hidden.getByRole('button', { name: 'Open emerald-011020251345.sav in Boxes' }).tap();
 		await expect(page.locator('[data-destination-root="boxes"]')).toHaveAttribute(
 			'data-initial-state',
@@ -152,7 +170,7 @@ test.describe('hidden Save Files', () => {
 		);
 		await expect(card).toHaveCount(0);
 
-		await show.tap();
+		await show();
 		await pressController(page, 'Enter');
 		await expect(card).toBeVisible();
 		await expect(page).toHaveURL(/\/(saves)?$/);
@@ -163,7 +181,9 @@ test.describe('hidden Save Files', () => {
 		);
 		await reloadRoute(page);
 		await expect(card).toBeVisible();
-		await page.getByRole('button', { name: 'Show hidden saves', exact: true }).tap();
+		await addSaves.tap();
+		await expect(showHidden).toContainText('None hidden');
+		await showHidden.tap();
 		await expect(hidden.getByText('No Save Files are hidden.')).toBeVisible();
 		await expect(hidden.getByRole('button', { name: 'Close', exact: true })).toBeFocused();
 		await pressController(page, 'Enter');
