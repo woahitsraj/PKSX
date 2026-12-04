@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { loadRoute } from './route-load.e2e-helper';
-import { importSaveThroughSaves } from './save-import.e2e-helper';
+import { importSaveAsNewThroughSaves } from './save-import.e2e-helper';
 
 test.setTimeout(180_000);
 
@@ -116,7 +116,7 @@ for (const [game, file, flag, absent, viewport] of [
 
 		// The exported Save File carries the game-specific flag into a fresh import.
 		await choose(page, 'Saves');
-		await importSaveThroughSaves(page, {
+		await importSaveAsNewThroughSaves(page, {
 			name: 'exported.sav',
 			mimeType: 'application/octet-stream',
 			buffer: await readFile(exported)

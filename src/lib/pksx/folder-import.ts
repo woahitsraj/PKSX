@@ -3,6 +3,11 @@ import type { EngineApi } from '$lib/engine';
 import type { SavesStorage, StoredSaveFile } from '$lib/pksx/saves';
 import { getSaveGameTitle } from '$lib/pksx/saves-library';
 import { cancellable, candidateFile } from '$lib/pksx/linked-save-folders';
+import {
+	describeSaveImportMatches,
+	loadSaveImportLibrary,
+	matchSaveImport
+} from '$lib/pksx/save-import-match';
 
 export type FolderCandidate = {
 	path: string;
@@ -12,6 +17,10 @@ export type FolderCandidate = {
 	status: 'recognized' | 'unsupported' | 'unreadable';
 	game?: string;
 	trainer?: string;
+	/** Names the stored Save Files this file matches. */
+	match?: string;
+	/** The bytes equal a stored Save File's imported bytes. */
+	exactCopy?: boolean;
 	result?: { ok: true; save: StoredSaveFile } | { ok: false; error: string };
 };
 
@@ -30,11 +39,13 @@ export function relativePath(file: File) {
 
 export async function scanFolderFiles(
 	files: File[],
+	storage: Pick<SavesStorage, 'listSaves' | 'getSaveBytes'>,
 	engine: EngineApi,
 	signal: AbortSignal,
 	onCandidate: (candidate: FolderCandidate) => void
 ) {
 	let rejected = 0;
+	const library = await cancellable(loadSaveImportLibrary({ storage, engine }), signal);
 	const sorted = files
 		.map((file) => ({ file, path: relativePath(file) }))
 		.sort((left, right) => left.path.localeCompare(right.path));
@@ -57,14 +68,17 @@ export async function scanFolderFiles(
 			engine.loadSaveWorkspace(bytes, file.name, 0, { background: true }),
 			signal
 		);
-		if (result.ok)
+		if (result.ok) {
+			const matches = matchSaveImport(library, bytes, result.value.summary);
 			onCandidate({
 				...base,
 				status: 'recognized',
 				game: getSaveGameTitle(result.value.summary.gameVersion),
-				trainer: result.value.summary.trainerName
+				trainer: result.value.summary.trainerName,
+				match: describeSaveImportMatches(matches),
+				exactCopy: matches.some((match) => match.exact)
 			});
-		else
+		} else
 			onCandidate({
 				...base,
 				status: result.error.code === 'unsupported-save' ? 'unsupported' : 'unreadable'

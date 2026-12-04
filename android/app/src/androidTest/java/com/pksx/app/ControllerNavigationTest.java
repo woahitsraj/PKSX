@@ -2402,10 +2402,12 @@ public class ControllerNavigationTest {
                 + " const input = document.querySelector('#save-file-input'); input.files = transfer.files;"
                 + " input.dispatchEvent(new Event('change', { bubbles: true })); return true; })()"
         );
+        // Earlier tests may leave the same save in Saves, so keep both copies.
         awaitJavaScript(
             "document.body.textContent.includes('"
                 + fileName
-                + " imported and made active.')",
+                + " imported and made active.') || void [...document.querySelectorAll('button')]"
+                + ".find(button => button.textContent.trim().startsWith('Import as New'))?.click()",
             ENGINE_TIMEOUT_SECONDS
         );
     }
