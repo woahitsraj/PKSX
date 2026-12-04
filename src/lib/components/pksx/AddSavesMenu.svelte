@@ -39,36 +39,22 @@
 		onClose
 	}: Props = $props();
 
-	type Command = {
-		id: string;
-		label: string;
-		name?: string;
-		heading?: string;
-		detail?: string;
-		mark?: string;
-		run: () => void;
-	};
+	type Command = { id: string; label: string; detail?: string; mark?: string; run: () => void };
 	let showingHidden = $state(false);
 	const hiddenCommands = $derived<Command[]>(
 		hidden.length
-			? hidden.flatMap((file) => {
-					const name = getSaveDisplayName(file);
-					return [
-						{
-							id: 'unhide-' + file.id,
-							label: 'Unhide',
-							name: 'Unhide ' + name,
-							heading: name,
-							run: () => onUnhide(file)
-						},
-						{
-							id: 'open-' + file.id,
-							label: 'Open',
-							name: 'Open ' + name + ' in Boxes',
-							run: () => onOpenHidden(file)
-						}
-					];
-				})
+			? hidden.flatMap((file) => [
+					{
+						id: 'unhide-' + file.id,
+						label: 'Unhide ' + getSaveDisplayName(file),
+						run: () => onUnhide(file)
+					},
+					{
+						id: 'open-' + file.id,
+						label: 'Open ' + getSaveDisplayName(file) + ' in Boxes',
+						run: () => onOpenHidden(file)
+					}
+				])
 			: [{ id: 'back', label: 'Back', run: back }]
 	);
 	const addCommands = $derived<Command[]>([
@@ -166,13 +152,11 @@
 		{#if showingHidden && !hidden.length}<p>No Save Files are hidden.</p>{/if}
 		<div class="commands">
 			{#each commands as command, position (command.id)}
-				{#if position === linkedCount && !showingHidden}<h3>Linked</h3>{/if}
-				{#if command.heading}<h3>{command.heading}</h3>{/if}
+				{#if position === linkedCount}<h3>Linked</h3>{/if}
 				<button
 					id={`add-saves-command-${position}`}
 					type="button"
 					class:controller-focused={index === position}
-					aria-label={command.name}
 					disabled={busy && !showingHidden && command.id !== 'scan' && command.id !== 'hidden'}
 					onfocus={() => (index = position)}
 					onclick={command.run}

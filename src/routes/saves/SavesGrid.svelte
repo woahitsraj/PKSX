@@ -117,15 +117,7 @@
 	);
 
 	const searching = $derived(query.trim() !== '');
-	const hiddenSaveFiles = $derived(
-		filterSortSaves({
-			files: saveFiles,
-			details: detailsBySaveFileId,
-			query: '',
-			sort,
-			hidden: true
-		})
-	);
+	const hiddenSaveFiles = $derived(saveFiles.filter((file) => file.hidden));
 	const libraryCount = $derived(saveFiles.length - hiddenSaveFiles.length);
 
 	const targets = $derived<SavesTarget[]>([
@@ -1068,10 +1060,9 @@
 			menuSaveFileId = null;
 			menuReturnTarget = null;
 			await refreshSaves({ preferredTarget, focus: true });
-			return true;
+			if (hidden) toastHost.success(displayName(file) + ' hidden.');
 		} catch (error) {
 			toastHost.error(getErrorMessage(error));
-			return false;
 		} finally {
 			busyTarget = null;
 		}
@@ -1081,17 +1072,12 @@
 		const file = menuSaveFile;
 		if (!file || busyTarget) return;
 		const fallback = deleteSavesTarget(currentTargets(), { kind: 'save-file', id: file.id });
-		if (await setHidden(file, true, fallback)) {
-			toastHost.success(displayName(file) + ' hidden. Find it in Hidden saves.');
-		}
+		await setHidden(file, true, fallback);
 	}
 
 	async function unhideSave(file: StoredSaveFile) {
 		if (busyTarget) return;
-		const restored = { ...file, hidden: false };
-		if (!filterSortSaves({ files: [restored], details: detailsBySaveFileId, query, sort }).length) {
-			query = '';
-		}
+		query = '';
 		await setHidden(file, false, { kind: 'save-file', id: file.id });
 	}
 
@@ -1332,9 +1318,9 @@
 				</p>
 			{:else if !catalogLoading && libraryCount === 0 && hiddenSaveFiles.length > 0}
 				<p class="no-matches">
-					Every Save File is hidden. Choose <strong
+					Every Save File is hidden. Show them from <strong
 						>{folderLinking ? 'Add saves' : 'Import a Save File'}</strong
-					>, then <strong>Show hidden saves</strong>, to open or unhide one.
+					>.
 				</p>
 			{/if}
 			<div
