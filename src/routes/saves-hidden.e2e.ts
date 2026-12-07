@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import path from 'node:path';
 import { readFile } from 'node:fs/promises';
 import { loadRoute, reloadRoute } from './route-load.e2e-helper';
+import { chooseImportAsNew } from './save-import.e2e-helper';
 
 const fixture = path.resolve(
 	'test-fixtures/save-files/bl1ndbeholder-pokemon-saves/emerald-011020251345.sav'
@@ -229,6 +230,7 @@ test('hidden Save Files leave Game Groups and Unhide puts them back', async ({ p
 		await page
 			.locator('#save-file-input')
 			.setInputFiles({ name, mimeType: 'application/octet-stream', buffer });
+		if (name !== 'a.sav') await chooseImportAsNew(page);
 		await expect(page.locator(`.save-card [aria-label="Open ${name} in Boxes"]`)).toBeVisible();
 	}
 	await hide('a.sav');
@@ -262,4 +264,32 @@ test('hidden Save Files leave Game Groups and Unhide puts them back', async ({ p
 		'aria-activedescendant',
 		'saves-target-game-E'
 	);
+});
+
+test('a hidden Save File still matches a repeat import and stays hidden after Replace', async ({
+	page
+}) => {
+	const revised = Buffer.from(await readFile(fixture));
+	revised[revised.length - 1] ^= 0xff;
+	await loadRoute(page, '/');
+	await page.locator('#save-file-input').setInputFiles(fixture);
+	await page
+		.getByRole('button', {
+			name: 'Open Save File Menu for emerald-011020251345.sav',
+			exact: true
+		})
+		.click();
+	await page.getByRole('button', { name: 'Hide', exact: true }).click();
+	await expect(page.locator('.save-card')).toHaveCount(0);
+
+	await page
+		.locator('#save-file-input')
+		.setInputFiles({ name: 'revised.sav', mimeType: 'application/octet-stream', buffer: revised });
+	await page
+		.getByRole('button', { name: /^Replace Existing.*Different revision · Hidden/ })
+		.click({ timeout: 60_000 });
+	await expect(
+		page.getByText('emerald-011020251345.sav replaced with revised.sav. It stays hidden.')
+	).toBeVisible();
+	await expect(page.locator('.save-card')).toHaveCount(0);
 });
