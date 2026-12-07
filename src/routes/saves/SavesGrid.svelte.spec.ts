@@ -4,7 +4,11 @@ import { flushSync, mount, tick, unmount } from 'svelte';
 import type { EngineApi } from '$lib/engine';
 import SavesGrid from './SavesGrid.svelte';
 import { createSummonedWorkflowHost } from '$lib/pksx/summoned-workflow/host.svelte';
-import { createEmptyPokemonStorage, deleteIndexedDbSaves } from '$lib/pksx/saves';
+import {
+	createEmptyPokemonStorage,
+	deleteIndexedDbSaves,
+	type StoredSaveFile
+} from '$lib/pksx/saves';
 import { deleteBrowserCatalog } from '$lib/pksx/pokemon-storage-catalog';
 import {
 	getSaveFileEditCoordinator,
@@ -354,6 +358,49 @@ it('stages, cancels and applies a duplicate display name without losing target i
 		.poll(() => container.querySelector('#saves-grid')?.getAttribute('aria-activedescendant'))
 		.toBe('saves-target-' + file.id);
 	expect(container.querySelectorAll('[aria-label="Open Adventure in Boxes"]').length).toBe(2);
+});
+
+it('hides to a surviving neighbor and unhides back to the restored card', async () => {
+	const storage = getSavesStorage();
+	const first = await storage.importSave({ bytes: new Uint8Array([1]), originalFileName: 'a.sav' });
+	const second = await storage.importSave({
+		bytes: new Uint8Array([2]),
+		originalFileName: 'b.sav'
+	});
+	await storage.setActiveSaveFileId(first.id);
+	fakes.host = createSummonedWorkflowHost();
+	container = document.createElement('div');
+	document.body.append(container);
+	component = mount(SavesGrid, { target: container });
+	await expect.poll(() => container.querySelectorAll('.save-card').length).toBe(2);
+	const grid = container.querySelector<HTMLElement>('#saves-grid')!;
+	const hide = async (file: StoredSaveFile) => {
+		container
+			.querySelector<HTMLButtonElement>(
+				`[aria-label="Open Save File Menu for ${file.originalFileName}"]`
+			)!
+			.click();
+		await tick();
+		container.querySelector<HTMLButtonElement>('#save-file-menu-command-6')!.click();
+	};
+	await hide(first);
+	await expect.poll(() => container.querySelectorAll('.save-card').length).toBe(1);
+	expect(grid.getAttribute('aria-activedescendant')).toBe('saves-target-' + second.id);
+	await expect.poll(() => document.activeElement).toBe(grid);
+	expect(await storage.getActiveSaveFileId()).toBe(first.id);
+	await hide(second);
+	await expect.poll(() => container.textContent).toContain('Every Save File is hidden');
+	expect(grid.getAttribute('aria-activedescendant')).toBe('saves-target-pokemon-storage');
+	container.querySelector<HTMLButtonElement>('[aria-label="Add saves"]')!.click();
+	const show = page.getByRole('button', { name: /Show hidden saves/ });
+	await expect.element(show).toBeVisible();
+	(show.element() as HTMLButtonElement).click();
+	await expect.element(page.getByRole('heading', { name: 'Hidden saves' })).toBeVisible();
+	(page.getByRole('button', { name: 'Unhide b.sav' }).element() as HTMLButtonElement).click();
+	await expect.poll(() => container.querySelectorAll('.save-card').length).toBe(1);
+	expect(fakes.host.active).toBeNull();
+	expect(grid.getAttribute('aria-activedescendant')).toBe('saves-target-' + second.id);
+	expect(await storage.getSaveBytes(second.id)).toEqual(new Uint8Array([2]));
 });
 
 it('retains target identity through filtering and sorting and keeps empty-result actions reachable', async () => {
