@@ -312,6 +312,17 @@ test('a controller drives Advanced Search filters and B closes Search', async ({
 	await pressController(page, 'Enter');
 	await expect(advanced).toHaveAttribute('aria-pressed', 'true');
 	await expect(guide).toContainText('Select');
+	const firstFilter = search
+		.getByRole('group', { name: 'Match criteria' })
+		.getByRole('button', { name: 'All' });
+	await pressController(page, 'ArrowDown');
+	await expect(firstFilter).toBeFocused();
+	await pressController(page, 'ArrowUp');
+	await expect(advanced).toBeFocused();
+	await page.keyboard.press('ArrowDown');
+	await expect(firstFilter).toBeFocused();
+	await page.keyboard.press('ArrowUp');
+	await expect(advanced).toBeFocused();
 	await settleMotion(page);
 	const reset = search.getByRole('button', { name: 'Reset filters' });
 	await reset.scrollIntoViewIfNeeded();
