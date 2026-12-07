@@ -1,5 +1,7 @@
 import catalogManifest from './catalog.generated.json';
 import pkhexFormNames from '../../../../scripts/data/pkhex-form-names.generated.json';
+import { spriteStyle, type SpriteStyle } from '../sprite-style.svelte';
+import iconCatalog from './icon-catalog.generated.json';
 
 export type DisplaySex = 'default' | 'male' | 'female';
 
@@ -81,6 +83,34 @@ export function resolveSpriteCatalogEntry(
 	identity: SpriteIdentity | null
 ): SpriteCatalogEntry | null {
 	return resolveSpriteCatalogEntryFromEntries(identity, manifest.entries);
+}
+
+// `first~last` ranges of base-form species, then `species-form` tokens.
+const iconKeys = new Set(
+	iconCatalog.icons.split(' ').flatMap((token) => {
+		const [first, last = first] = token.split('~').map(Number);
+		return token.includes('~')
+			? Array.from({ length: last - first + 1 }, (_, index) => `${first + index}-0`)
+			: [token.includes('-') ? token : `${token}-0`];
+	})
+);
+
+/** Every Pokemon image consumer resolves its local sprite path here. */
+export function resolvePokemonSpritePath(
+	identity: SpriteIdentity | null,
+	style: SpriteStyle = spriteStyle.current
+): string | null {
+	// Game icons have no shiny or sex variants, and no egg art.
+	if (style === 'game' && identity && !identity.isEgg) {
+		const { speciesId, form } = identity;
+		if (iconKeys.has(`${speciesId}-${form}`))
+			return `/sprites/pokemon/icons/${String(speciesId).padStart(4, '0')}-form-${String(form).padStart(2, '0')}.png`;
+	}
+	return resolveSpriteCatalogEntry(identity)?.path ?? null;
+}
+
+export function getIconSpriteCount() {
+	return iconKeys.size;
 }
 
 export function resolveSpriteCatalogEntryFromEntries(

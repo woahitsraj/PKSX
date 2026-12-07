@@ -108,6 +108,34 @@ Existing Emerald Bag labels come from PKHeX's global item string table and can d
 
 Pokemon Storage schema version 1 may cache `heldItemSpriteIdentity` beside the existing held-item text and entity bytes. The field is additive. Older records load with a null identity and retain a stable text fallback. `StoredWorkspace` remains unchanged.
 
+## Game Icon Set
+
+Issue 267 adds the **Sprite Style** Preference. HOME stays the default. Game shows the Scarlet and Violet icon set from the PokemonDB sprite gallery, `https://img.pokemondb.net/sprites/scarlet-violet/icon/<slug>.png`. The same set applies to every Save File and to Pokemon Storage. Settings offers both choices in one segmented row that uses the shared Controller Focus model. The choice is kept in `localStorage` under `pksx-sprite-style` and is restored when the app starts. Every Pokemon image consumer calls `resolvePokemonSpritePath`, so a change applies at once without reopening a Save File.
+
+### Lookup
+
+The set has one icon for each species and form. It has no shiny, female, or egg icons.
+
+1. In Game style, a non-egg identity uses the icon for its exact species and form. Shiny and Display Sex do not change the icon. The Slot keeps its separate shiny marker.
+2. If no icon exists for that form, or the identity is an egg, the resolver uses the HOME rules above, and then the generic fallback.
+
+### Acquisition
+
+`pnpm icon-sprites:download` reads the committed HOME manifest. For each non-shiny species and form, it takes the PokemonDB file slug from the HOME source URL and downloads the icon with the same slug. When a form has only sex-specific HOME art, such as Meowstic, it uses the male slug. One explicit rule removes the `-strawberry` suffix from Alcremie slugs, because the icon set names Alcremie by cream only, and the cream is the PKHeX form. The command keeps all downloads in memory, and it replaces the folder only after every request succeeded. Normal install and build commands never fetch these files. `pnpm icon-sprites:validate` is offline. It checks every file, dimension, byte count, total, and the runtime list against `scripts/data/icon-sprite-catalog.json`.
+
+### Coverage
+
+The set covers all 1,307 HOME identities: 1,025 species and 282 forms, including 18 Alolan, 20 Galarian, 16 Hisuian, and 4 Paldean forms. Of the 475 species-form pairs in `pkhex-form-names.generated.json`, 61 have no icon. The HOME catalog also has no art for these pairs, so they use the HOME base form:
+
+- Scatterbug and Spewpa patterns (19 each). Their visuals match the base form.
+- Mothim Sandy and Trash, Rockruff Dusk, Sinistea and Polteageist Antique, Poltchageist Artisan, and Sinistcha Masterpiece.
+- Zygarde 10%-C and 50%-C, Koraidon and Miraidon build modes (4 each), and Ogerpon Terastal masks (4).
+- Pikachu Starter and Mega Slowbro.
+
+### Packaging
+
+Icons are in `static/sprites/pokemon/icons/<species>-form-<form>.png`. The set has 1,307 files, 8,107,557 raw bytes, and 8,132,620 gzip bytes (sum of each file). Each icon is a 120 by 112 PNG with anti-aliased edges, so it uses normal smooth scaling, not `image-rendering: pixelated`. Every consumer keeps its fixed image box and `object-fit: contain`, so Slot dimensions do not change. The runtime list `src/lib/pksx/sprite-catalog/icon-catalog.generated.json` stores base species as `first~last` ranges and forms as `species-form` tokens. The SvelteKit service worker precaches the icons with the other static sprites.
+
 ## Open Questions
 
 None.

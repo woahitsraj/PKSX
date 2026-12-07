@@ -29,9 +29,9 @@ All values below are bytes, not KiB. Gzip uses Node's zlib level 9 independently
 | Application JS/CSS  |    56 |    2,950,374 |   3,250,000 |       449,313 |     500,000 |
 | Both workers        |     2 |      549,215 |     610,000 |       178,913 |     200,000 |
 | PKHeX Engine        |    36 |   26,678,079 |  29,350,000 |     7,675,369 |   8,450,000 |
-| Sprite catalogs     | 3,683 |   95,714,330 | 101,000,000 |    93,900,902 |  99,000,000 |
+| Sprite catalogs     | 5,032 |  104,561,982 | 110,000,000 |   102,774,629 | 108,000,000 |
 | Other shipped files |    23 |      867,437 |     960,000 |       532,632 |     590,000 |
-| Total               | 3,793 |  126,606,423 | 133,000,000 |   102,692,969 | 108,000,000 |
+| Total               | 5,154 |  136,943,127 | 144,000,000 |   112,014,497 | 118,000,000 |
 
 The Application row was measured again on commit `2142d323b` with the same toolchain, after a review of the growth from 405,153 to 449,313 bytes gzip. The growth is feature code: Pokedex editing for more games, Advanced Search, the Controller Guide, haptics, and folder import. A check of the 25 largest files found no debug file and no new large dependency. About 120,000 bytes gzip of this group are the two sprite manifests, which were already in the first baseline. The other rows keep the first baseline.
 
@@ -48,6 +48,16 @@ One local size-check run took 49.31 seconds wall time, 4.81 seconds user CPU, an
 After rebasing onto main commit `e9a38b9d6f26d1fe9f481971ae373550cd7d991b`, verification under the exclusive `perf-budgets` Mac lock measured 126,623,775 raw / 102,698,040 gzip bytes and a 144,774-byte largest application script. All existing budgets passed without raising limits. The exclusive size check took 2.81 seconds wall time, 2.67 seconds user CPU and 0.31 seconds system CPU. All 707 unit tests and three repeated Chromium journeys passed. This supersedes the earlier contended run as the local check-cost observation; hosted-runner cost is still unmeasured.
 
 A second production build changed the total by +82 raw bytes and -8 gzip bytes, with identical file counts. Engine, sprite, and worker sizes were identical. Generated service-worker version and content hashes cause small application/HTML differences.
+
+The sprite and total rows were measured again for issue 267 (Switch between HOME and game sprites). The Game Sprite Style ships the PokemonDB Scarlet and Violet icon set: 1,307 icons, 8,107,557 raw / 8,132,620 gzip bytes. The service worker precaches them at install so that Game icons work offline. Measured with the same toolchain:
+
+| Group       | `main` 18819fa raw |  Branch raw | `main` gzip | Branch gzip |
+| ----------- | -----------------: | ----------: | ----------: | ----------: |
+| Sprites     |         96,454,266 | 104,561,982 |  94,641,944 | 102,774,629 |
+| Total       |        128,772,872 | 136,943,127 | 103,875,780 | 112,014,497 |
+| Application |                    |             |     456,804 |     462,694 |
+
+The 5% rule, rounded up to 1,000,000 bytes, sets the sprite limits to 110,000,000 raw / 108,000,000 gzip and the total limits to 144,000,000 raw / 118,000,000 gzip. The application, worker, engine, and other limits do not change. Local service-worker installs went from 3,824 to 5,132 cached entries. Install time on loopback was 5.5 to 6.5 seconds on `main` and 2.0 to 9.5 seconds on the branch under shared load, so this measurement found no clear install-time cost.
 
 ## Navigation work budgets
 

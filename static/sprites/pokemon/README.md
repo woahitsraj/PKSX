@@ -7,3 +7,5 @@ PokemonDB asks projects not to hotlink its image URLs and states that projects m
 Source gallery: https://pokemondb.net/sprites
 
 The generated `catalog.json` records the PokemonDB source URL and retrieval date for each committed image.
+
+The `icons/` folder holds the Scarlet and Violet icon set from the same gallery. `scripts/data/icon-sprite-catalog.json` records the source URL of each icon.

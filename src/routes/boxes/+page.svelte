@@ -102,7 +102,7 @@
 		type SourcePickerCard,
 		type WorkbenchSlotRef
 	} from '$lib/pksx/storage-workbench';
-	import { resolveSpriteCatalogEntry } from '$lib/pksx/sprite-catalog';
+	import { resolvePokemonSpritePath } from '$lib/pksx/sprite-catalog';
 	import {
 		catalogLegacyView,
 		type PokemonStorageManifest
@@ -815,7 +815,7 @@
 	const carriedSpriteUrl = $derived(carryState?.spriteUrl ?? null);
 	const virtualCarrySprite = $derived(
 		virtualCarryRecord
-			? resolveSpriteCatalogEntry(virtualCarryRecord.projection.spriteIdentity)
+			? resolvePokemonSpritePath(virtualCarryRecord.projection.spriteIdentity)
 			: null
 	);
 	const carriedAtFocus = $derived(
@@ -832,7 +832,7 @@
 							virtualCarryRecord.projection.speciesName ||
 							'Pokemon',
 						mode: virtualCarry.mode,
-						spriteUrl: virtualCarrySprite ? asset(virtualCarrySprite.path) : null
+						spriteUrl: virtualCarrySprite ? asset(virtualCarrySprite) : null
 					}
 				: null
 	);
@@ -8076,8 +8076,8 @@
 	}
 
 	function spriteUrlFor(slot: SlotView): string | null {
-		const entry = resolveSpriteCatalogEntry(slot.spriteIdentity);
-		return entry ? asset(entry.path) : null;
+		const path = resolvePokemonSpritePath(slot.spriteIdentity);
+		return path ? asset(path) : null;
 	}
 
 	function getErrorMessage(error: unknown) {
