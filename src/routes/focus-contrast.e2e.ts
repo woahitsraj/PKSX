@@ -300,6 +300,8 @@ async function auditFocusStops() {
 }
 
 async function audit(page: Page, surface: string, problems: string[]) {
+	// A busy region still changes as it loads, which the before and after snapshots would count.
+	await expect(page.locator('[aria-busy="true"]')).toHaveCount(0);
 	const result = await page.evaluate(auditFocusStops);
 	expect(result.stops, `${surface} has focus stops`).toBeGreaterThan(0);
 	problems.push(...result.problems.map((problem) => `${surface}: ${problem}`));
