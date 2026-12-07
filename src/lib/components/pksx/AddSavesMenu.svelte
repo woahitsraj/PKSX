@@ -2,6 +2,7 @@
 	import { onMount, tick } from 'svelte';
 	import EdgeMenu from './EdgeMenu.svelte';
 	import type { FolderLink } from '$lib/pksx/linked-save-folders';
+	import { getSaveDisplayName, type StoredSaveFile } from '$lib/pksx/saves';
 	import { emulatorName, folderProfile } from '$lib/pksx/linked-save-folders/profiles';
 
 	interface Props {
@@ -15,6 +16,9 @@
 		onScanFolder?: () => void;
 		onScan: () => void;
 		onUnlink: (folder: FolderLink) => void;
+		hidden: StoredSaveFile[];
+		onUnhide: (file: StoredSaveFile) => void;
+		onOpenHidden: (file: StoredSaveFile) => void;
 		onClose: () => void;
 	}
 
@@ -29,11 +33,31 @@
 		onScanFolder,
 		onScan,
 		onUnlink,
+		hidden,
+		onUnhide,
+		onOpenHidden,
 		onClose
 	}: Props = $props();
 
 	type Command = { id: string; label: string; detail?: string; mark?: string; run: () => void };
-	const commands = $derived<Command[]>([
+	let showingHidden = $state(false);
+	const hiddenCommands = $derived<Command[]>(
+		hidden.length
+			? hidden.flatMap((file) => [
+					{
+						id: 'unhide-' + file.id,
+						label: 'Unhide ' + getSaveDisplayName(file),
+						run: () => leave(onUnhide, file)
+					},
+					{
+						id: 'open-' + file.id,
+						label: 'Open ' + getSaveDisplayName(file) + ' in Boxes',
+						run: () => leave(onOpenHidden, file)
+					}
+				])
+			: [{ id: 'back', label: 'Back', run: back }]
+	);
+	const addCommands = $derived<Command[]>([
 		{ id: 'file', label: 'Import file', mark: '+', run: onImport },
 		...(onScanFolder
 			? [
@@ -57,6 +81,13 @@
 					}
 				]
 			: []),
+		{
+			id: 'hidden',
+			label: 'Show hidden saves',
+			detail: hidden.length ? hidden.length + ' hidden' : 'None hidden',
+			mark: hidden.length ? String(hidden.length) : undefined,
+			run: () => show(true)
+		},
 		...(folders.length
 			? [{ id: 'scan', label: scanning ? 'Stop scan' : 'Scan again', run: onScan }]
 			: []),
@@ -74,6 +105,8 @@
 			run: () => onUnlink(folder)
 		}))
 	]);
+	const commands = $derived(showingHidden ? hiddenCommands : addCommands);
+	const title = $derived(showingHidden ? 'Hidden saves' : 'Add saves');
 	const linkedCount = $derived(
 		commands.findIndex((command) => command.id === 'scan' || command.id.startsWith('unlink-'))
 	);
@@ -86,8 +119,27 @@
 		document.getElementById(`add-saves-command-${index}`)?.focus();
 	}
 
+	function show(value: boolean, at = 0) {
+		showingHidden = value;
+		void focus(at);
+	}
+
+	function leave(action: (file: StoredSaveFile) => void, file: StoredSaveFile) {
+		showingHidden = false;
+		action(file);
+	}
+
+	function back() {
+		if (showingHidden)
+			show(
+				false,
+				addCommands.findIndex(({ id }) => id === 'hidden')
+			);
+		else onClose();
+	}
+
 	function handleKeydown(event: KeyboardEvent) {
-		if (event.key === 'Escape') onClose();
+		if (event.key === 'Escape') back();
 		else if (event.key === 'ArrowDown' || event.key === 'ArrowRight') void focus(index + 1);
 		else if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') void focus(index - 1);
 		else return;
@@ -99,9 +151,10 @@
 
 <svelte:window onkeydown={handleKeydown} />
 
-<EdgeMenu label="Add saves" onDismiss={onClose}>
+<EdgeMenu label={title} onDismiss={back}>
 	<div class="add-saves" aria-busy={busy}>
-		<h2>Add saves</h2>
+		<h2>{title}</h2>
+		{#if showingHidden && !hidden.length}<p>No Save Files are hidden.</p>{/if}
 		<div class="commands">
 			{#each commands as command, position (command.id)}
 				{#if position === linkedCount}<h3>Linked</h3>{/if}
@@ -109,7 +162,7 @@
 					id={`add-saves-command-${position}`}
 					type="button"
 					class:controller-focused={index === position}
-					disabled={busy && command.id !== 'scan'}
+					disabled={busy && !showingHidden && command.id !== 'scan' && command.id !== 'hidden'}
 					onfocus={() => (index = position)}
 					onclick={command.run}
 				>
@@ -130,7 +183,8 @@
 		overflow-y: auto;
 	}
 	h2,
-	h3 {
+	h3,
+	p {
 		margin: 0;
 	}
 	h2 {
@@ -143,6 +197,10 @@
 		color: var(--ink-soft);
 		font-size: var(--pksx-type-label);
 		font-weight: 700;
+	}
+	p {
+		color: var(--ink-soft);
+		font-size: var(--pksx-type-label);
 	}
 	.commands {
 		display: grid;
