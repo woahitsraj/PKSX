@@ -612,6 +612,7 @@ export type LegalityReport = {
 	fixableProblems: string[];
 	warnings: LegalityReportLine[];
 	messages: LegalityReportLine[];
+	autoLegal?: boolean;
 };
 
 export type PokemonActionKind = 'legality-fix' | 'evolve';
@@ -652,6 +653,20 @@ export type PokemonActionAvailability = {
 export type PokemonActionPreview = {
 	legalityReport: LegalityReport;
 	actions: PokemonActionAvailability[];
+};
+
+export type AutoLegalStatus = 'repaired' | 'already-legal' | 'unresolved';
+
+export type AutoLegalPreview = {
+	status: AutoLegalStatus;
+	method: string;
+	reason: string | null;
+	token: string | null;
+	changes: PokemonActionChange[];
+	source: LegalityReport;
+	candidate: LegalityReport | null;
+	candidateBytesBase64: string | null;
+	elapsedMilliseconds: number;
 };
 
 export type PokemonActionOperation = {
@@ -854,6 +869,12 @@ export type EngineApi = {
 	previewStoredPokemonActions(
 		entityBytesBase64: string
 	): Promise<EngineResult<PokemonActionPreview>>;
+	previewAutoLegal(
+		bytes: Uint8Array,
+		fileName: string | undefined,
+		source: SaveSlotRef
+	): Promise<EngineResult<AutoLegalPreview>>;
+	previewStoredAutoLegal(entityBytesBase64: string): Promise<EngineResult<AutoLegalPreview>>;
 	applyStoredPokemonAction(
 		entityBytesBase64: string,
 		operation: StoredPokemonActionOperation

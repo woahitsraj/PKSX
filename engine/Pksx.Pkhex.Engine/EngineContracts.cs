@@ -977,7 +977,8 @@ public sealed record LegalityReport(
     string Summary,
     List<string> FixableProblems,
     List<LegalityReportLine> Warnings,
-    List<LegalityReportLine> Messages);
+    List<LegalityReportLine> Messages,
+    bool AutoLegal = true);
 
 public sealed record PokemonActionChange(string Field, string Before, string After);
 
@@ -1008,6 +1009,17 @@ public sealed record PokemonActionAvailability(
 public sealed record PokemonActionPreview(
     LegalityReport LegalityReport,
     List<PokemonActionAvailability> Actions);
+
+public sealed record AutoLegalPreview(
+    string Status,
+    string Method,
+    string? Reason,
+    string? Token,
+    List<PokemonActionChange> Changes,
+    LegalityReport Source,
+    LegalityReport? Candidate,
+    string? CandidateBytesBase64,
+    long ElapsedMilliseconds);
 
 public sealed record PokemonActionRequest(
     string Kind,

@@ -25,6 +25,8 @@ export const engineWorkerMethodSchema = z.enum([
 	'previewPokemonActions',
 	'applyPokemonAction',
 	'previewStoredPokemonActions',
+	'previewAutoLegal',
+	'previewStoredAutoLegal',
 	'applyStoredPokemonAction',
 	'createPreservationPayload',
 	'forkPreservationPayload',
@@ -767,7 +769,8 @@ export const legalityReportSchema = z.object({
 	summary: z.string(),
 	fixableProblems: z.array(z.string()).default([]),
 	warnings: z.array(legalityReportLineSchema),
-	messages: z.array(legalityReportLineSchema)
+	messages: z.array(legalityReportLineSchema),
+	autoLegal: z.boolean().optional()
 });
 
 export const pokemonActionKindSchema = z.enum(['legality-fix', 'evolve']);
@@ -808,6 +811,18 @@ export const pokemonActionAvailabilitySchema = z.object({
 export const pokemonActionPreviewSchema = z.object({
 	legalityReport: legalityReportSchema,
 	actions: z.array(pokemonActionAvailabilitySchema)
+});
+
+export const autoLegalPreviewSchema = z.object({
+	status: z.enum(['repaired', 'already-legal', 'unresolved']),
+	method: z.string(),
+	reason: z.string().nullable(),
+	token: z.string().nullable(),
+	changes: z.array(pokemonActionChangeSchema),
+	source: legalityReportSchema,
+	candidate: legalityReportSchema.nullable(),
+	candidateBytesBase64: z.string().nullable(),
+	elapsedMilliseconds: z.number()
 });
 
 export const pokemonActionOperationSchema = z.object({
@@ -955,6 +970,8 @@ export const saveFileSearchProjectionSchema = z.object({
 export const pokemonActionPreviewResultSchema = engineResultSchema(pokemonActionPreviewSchema);
 
 export const pokemonActionResultResultSchema = engineResultSchema(pokemonActionResultSchema);
+
+export const autoLegalPreviewResultSchema = engineResultSchema(autoLegalPreviewSchema);
 
 export const storedPokemonActionResultResultSchema = engineResultSchema(
 	storedPokemonActionResultSchema
@@ -1257,6 +1274,26 @@ export const engineWorkerPreviewStoredPokemonActionsRequestSchema = z.object({
 	})
 });
 
+export const engineWorkerPreviewAutoLegalRequestSchema = z.object({
+	type: z.literal('request'),
+	id: engineWorkerRequestIdSchema,
+	method: z.literal('previewAutoLegal'),
+	payload: z.object({
+		bytes: z.instanceof(ArrayBuffer),
+		fileName: z.string().optional(),
+		source: saveSlotRefSchema
+	})
+});
+
+export const engineWorkerPreviewStoredAutoLegalRequestSchema = z.object({
+	type: z.literal('request'),
+	id: engineWorkerRequestIdSchema,
+	method: z.literal('previewStoredAutoLegal'),
+	payload: z.object({
+		entityBytesBase64: z.string().min(1)
+	})
+});
+
 export const engineWorkerApplyStoredPokemonActionRequestSchema = z.object({
 	type: z.literal('request'),
 	id: engineWorkerRequestIdSchema,
@@ -1349,6 +1386,8 @@ export const engineWorkerRequestSchema = z.discriminatedUnion('method', [
 	engineWorkerPreviewPokemonActionsRequestSchema,
 	engineWorkerApplyPokemonActionRequestSchema,
 	engineWorkerPreviewStoredPokemonActionsRequestSchema,
+	engineWorkerPreviewAutoLegalRequestSchema,
+	engineWorkerPreviewStoredAutoLegalRequestSchema,
 	engineWorkerApplyStoredPokemonActionRequestSchema,
 	engineWorkerCreatePreservationPayloadRequestSchema,
 	engineWorkerForkPreservationPayloadRequestSchema,
@@ -1513,6 +1552,20 @@ export const engineWorkerPreviewStoredPokemonActionsResponseSchema = z.object({
 	result: pokemonActionPreviewResultSchema
 });
 
+export const engineWorkerPreviewAutoLegalResponseSchema = z.object({
+	type: z.literal('response'),
+	id: engineWorkerRequestIdSchema,
+	method: z.literal('previewAutoLegal'),
+	result: autoLegalPreviewResultSchema
+});
+
+export const engineWorkerPreviewStoredAutoLegalResponseSchema = z.object({
+	type: z.literal('response'),
+	id: engineWorkerRequestIdSchema,
+	method: z.literal('previewStoredAutoLegal'),
+	result: autoLegalPreviewResultSchema
+});
+
 export const engineWorkerApplyStoredPokemonActionResponseSchema = z.object({
 	type: z.literal('response'),
 	id: engineWorkerRequestIdSchema,
@@ -1592,6 +1645,8 @@ export const engineWorkerResponseSchema = z.discriminatedUnion('method', [
 	engineWorkerPreviewPokemonActionsResponseSchema,
 	engineWorkerApplyPokemonActionResponseSchema,
 	engineWorkerPreviewStoredPokemonActionsResponseSchema,
+	engineWorkerPreviewAutoLegalResponseSchema,
+	engineWorkerPreviewStoredAutoLegalResponseSchema,
 	engineWorkerApplyStoredPokemonActionResponseSchema,
 	engineWorkerCreatePreservationPayloadResponseSchema,
 	engineWorkerForkPreservationPayloadResponseSchema,
@@ -1718,6 +1773,12 @@ export type EngineWorkerApplyPokemonActionRequest = z.infer<
 
 export type EngineWorkerPreviewStoredPokemonActionsRequest = z.infer<
 	typeof engineWorkerPreviewStoredPokemonActionsRequestSchema
+>;
+export type EngineWorkerPreviewAutoLegalRequest = z.infer<
+	typeof engineWorkerPreviewAutoLegalRequestSchema
+>;
+export type EngineWorkerPreviewStoredAutoLegalRequest = z.infer<
+	typeof engineWorkerPreviewStoredAutoLegalRequestSchema
 >;
 
 export type EngineWorkerApplyStoredPokemonActionRequest = z.infer<
