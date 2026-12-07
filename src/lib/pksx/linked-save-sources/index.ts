@@ -29,6 +29,7 @@ export type SourceInspection = z.infer<typeof inspectionSchema>;
 export interface LinkedSavesPlugin {
 	inspect(input: { identity: string; saveFileId: string; baselineHash: string }): Promise<unknown>;
 	accept(input: { identity: string; saveFileId: string; hash: string }): Promise<void>;
+	pending(input: { identity: string; saveFileId: string }): Promise<{ recoveryBackupId?: string }>;
 	write(input: {
 		identity: string;
 		saveFileId: string;
@@ -206,6 +207,22 @@ export class LinkedSaveSources {
 			if (!bytesEqual(verified.external, bytes) || verified.inspection.source.pending)
 				throw new Error("Export couldn't be verified.");
 			return { name: inspection.name, written: true };
+		});
+	}
+
+	/** Deletes in this document's queue unless a pending recovery needs the Save File or this Backup. */
+	guardDelete<T>(file: StoredSaveFile, remove: () => Promise<T>, backupId?: string) {
+		const identity = file.linkedDocumentId;
+		if (!identity) return remove();
+		return this.#run(file, async () => {
+			await this.#inspect(file).catch(() => undefined);
+			const { recoveryBackupId } = await this.options.plugin.pending({
+				identity,
+				saveFileId: file.id
+			});
+			if (recoveryBackupId && (backupId === undefined || backupId === recoveryBackupId))
+				throw new Error('Restore the emulator file first.');
+			return remove();
 		});
 	}
 

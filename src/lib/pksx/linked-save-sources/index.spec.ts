@@ -74,6 +74,10 @@ async function fixture() {
 				throw new Error('Source changed');
 			native.state.baselineHash = hash;
 		},
+		pending: async ({ saveFileId }) => {
+			const pending = native.state?.saveFileId === saveFileId ? native.state.pending : undefined;
+			return pending ? { recoveryBackupId: pending.recoveryBackupId } : {};
+		},
 		write: vi.fn(async ({ expectedHash, base64, backupId, recover }) => {
 			if (!native.state || (await sourceHash(native.bytes)) !== expectedHash)
 				throw new Error('Source changed');
@@ -211,5 +215,32 @@ describe('linked source workflow', () => {
 			outcome: 'completed'
 		});
 		expect(plugin.write).toHaveBeenCalledOnce();
+	});
+
+	it('refuses to delete during a pending recovery when the emulator file is unreadable', async () => {
+		const { sources, file, native } = await fixture();
+		native.fail = 'partial';
+		await expect(sources.export(file, async () => new Uint8Array([2]))).rejects.toThrow();
+		native.denied = true;
+		const remove = vi.fn(async () => undefined);
+		const backupId = native.state!.pending!.recoveryBackupId;
+		await expect(sources.guardDelete(file, remove)).rejects.toThrow('Restore the emulator file');
+		await expect(sources.guardDelete(file, remove, backupId)).rejects.toThrow('Restore');
+		await sources.guardDelete(file, remove, 'other-backup');
+		expect(remove).toHaveBeenCalledOnce();
+	});
+
+	it('waits for a running Export before it checks and deletes', async () => {
+		const { sources, file, native } = await fixture();
+		native.fail = 'partial';
+		let serialize!: (bytes: Uint8Array) => void;
+		const exported = sources.export(file, () => new Promise((resolve) => (serialize = resolve)));
+		const remove = vi.fn(async () => undefined);
+		const deleted = sources.guardDelete(file, remove);
+		await vi.waitFor(() => expect(serialize).toBeDefined());
+		serialize(new Uint8Array([2]));
+		await expect(exported).rejects.toThrow('interrupted');
+		await expect(deleted).rejects.toThrow('Restore the emulator file first.');
+		expect(remove).not.toHaveBeenCalled();
 	});
 });

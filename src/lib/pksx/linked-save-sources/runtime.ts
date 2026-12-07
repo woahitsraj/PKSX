@@ -21,8 +21,11 @@ export function getLinkedSaveSources() {
 	}));
 }
 
-export async function recoveryBackupId(file: StoredSaveFile) {
-	if (Capacitor.getPlatform() !== 'android' || !file.linkedDocumentId) return undefined;
-	const status = await getLinkedSaveSources().observe(file);
-	return status.kind === 'recovery' ? status.backupId : undefined;
+export function guardLinkedDelete<T>(
+	file: StoredSaveFile,
+	remove: () => Promise<T>,
+	backupId?: string
+) {
+	if (Capacitor.getPlatform() !== 'android' || !file.linkedDocumentId) return remove();
+	return getLinkedSaveSources().guardDelete(file, remove, backupId);
 }
