@@ -312,6 +312,17 @@ test('a controller drives Advanced Search filters and B closes Search', async ({
 	await pressController(page, 'Enter');
 	await expect(advanced).toHaveAttribute('aria-pressed', 'true');
 	await expect(guide).toContainText('Select');
+	const firstFilter = search
+		.getByRole('group', { name: 'Match criteria' })
+		.getByRole('button', { name: 'All' });
+	await pressController(page, 'ArrowDown');
+	await expect(firstFilter).toBeFocused();
+	await pressController(page, 'ArrowUp');
+	await expect(advanced).toBeFocused();
+	await page.keyboard.press('ArrowDown');
+	await expect(firstFilter).toBeFocused();
+	await page.keyboard.press('ArrowUp');
+	await expect(advanced).toBeFocused();
 	await settleMotion(page);
 	const reset = search.getByRole('button', { name: 'Reset filters' });
 	await reset.scrollIntoViewIfNeeded();
@@ -336,4 +347,31 @@ test('a controller drives Advanced Search filters and B closes Search', async ({
 	await pressController(page, 'Escape');
 	await expect(search).toBeHidden();
 	await expect(page.locator('#box-0-slot-0')).toBeFocused();
+});
+
+test('Down from Advanced while Search loads lands on the first filter once it renders', async ({
+	page
+}) => {
+	await importActiveSaveFile(page);
+	// Hold the Saves store so Search is still loading when Down arrives.
+	await page.evaluate(() => {
+		const open = indexedDB.open('pksx-saves');
+		open.onsuccess = () => {
+			const store = open.result.transaction('saveFiles', 'readwrite').objectStore('saveFiles');
+			const until = Date.now() + 2000;
+			const hold = () => {
+				if (Date.now() < until) store.count().onsuccess = hold;
+			};
+			hold();
+		};
+	});
+	await page.keyboard.press('Control+k');
+	const search = page.getByRole('dialog', { name: 'Search Active Save File' });
+	const advanced = search.getByRole('button', { name: 'Advanced' });
+	await advanced.click();
+	await expect(search.locator('.advanced-filters')).toHaveCount(0);
+	await pressController(page, 'ArrowDown');
+	await expect(
+		search.getByRole('group', { name: 'Match criteria' }).getByRole('button', { name: 'All' })
+	).toBeFocused();
 });

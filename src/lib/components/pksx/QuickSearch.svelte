@@ -15,6 +15,7 @@
 	import AdvancedSearchFilters from './AdvancedSearchFilters.svelte';
 	import { isControllerKeyboardEvent } from '$lib/pksx/controller-input';
 	import { publishTakeoverBack } from '$lib/pksx/app-chrome.svelte';
+	import { requestFocus } from '$lib/pksx/focus-owner';
 	import TakeoverFrame from './TakeoverFrame.svelte';
 
 	interface Props {
@@ -32,6 +33,7 @@
 	let unavailableCriteria = $state<UnavailableCriteria>({});
 	let mode = $state<SearchMode>('quick');
 	let filters = $state<AdvancedFilters>(emptyAdvancedFilters);
+	let enterFiltersFrom: Element | null = null;
 	let legalityState = $state<'idle' | 'loading' | 'loaded' | 'failed'>('idle');
 	let loading = $state(true);
 	let unavailable = $state(false);
@@ -78,6 +80,9 @@
 			await tick();
 			// Keep a control the user reached while Search was loading.
 			if (!document.activeElement?.closest('.quick-search')) input?.focus();
+			if (advanced && enterFiltersFrom && document.activeElement === enterFiltersFrom)
+				requestFocus(filterStops()[0]);
+			enterFiltersFrom = null;
 		}
 	}
 
@@ -117,6 +122,30 @@
 		};
 	}
 
+	// The header buttons and the filter list are separate Focus Zones; spatial scoring
+	// from the right-aligned header otherwise lands near the bottom of the list.
+	function filterStops() {
+		return Array.from(
+			document.querySelectorAll<HTMLElement>(
+				'.advanced-filters button:not(:disabled), .advanced-filters input:not(:disabled)'
+			)
+		);
+	}
+
+	function crossFilterZone(key: string, target: Element | null) {
+		if (key === 'ArrowDown' && target?.closest('.mode-switch, .close-search')) {
+			// The filter list renders after Search loads; enter it then if focus has not moved.
+			enterFiltersFrom = loading ? target : null;
+			if (!loading) requestFocus(filterStops()[0]);
+			return true;
+		}
+		if (key === 'ArrowUp' && target && target === filterStops()[0]) {
+			requestFocus(document.querySelector<HTMLElement>('.mode-switch [aria-pressed="true"]'));
+			return true;
+		}
+		return false;
+	}
+
 	function handleKeydown(event: KeyboardEvent) {
 		// Controller keys are dispatched on window, so read the focused control.
 		const target = document.activeElement;
@@ -125,6 +154,10 @@
 			if (inFilters && target?.closest('[data-combobox-open="true"]')) return;
 			event.preventDefault();
 			onClose();
+			return;
+		}
+		if (advanced && crossFilterZone(event.key, target)) {
+			event.preventDefault();
 			return;
 		}
 		// Advanced controls use the shared controller focus movement and their own keys.
