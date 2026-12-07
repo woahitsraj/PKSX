@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { publishTakeoverBack } from '$lib/pksx/app-chrome.svelte';
-	import { recoveryBackupId } from '$lib/pksx/linked-save-sources/runtime';
+	import { guardLinkedDelete } from '$lib/pksx/linked-save-sources/runtime';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { onMount, tick } from 'svelte';
@@ -188,14 +188,17 @@
 	}
 
 	async function deleteBackup(backup: BackupMetadata) {
-		if (!owner || busy) return;
+		const file = owner;
+		if (!file || busy) return;
 		const deletedIndex = backups.findIndex(({ id }) => id === backup.id);
 		browserState = { kind: 'working', action: 'delete', backup };
 		errorMessage = null;
 		try {
-			if ((await recoveryBackupId(owner)) === backup.id)
-				throw new Error('Restore the emulator file first.');
-			await deleteOwnedBackup({ storage, owner, backup });
+			await guardLinkedDelete(
+				file,
+				() => deleteOwnedBackup({ storage, owner: file, backup }),
+				backup.id
+			);
 			await reloadBackups();
 			selectedBackupId = backups[deletedIndex]?.id ?? backups[deletedIndex - 1]?.id ?? null;
 			browserState = { kind: 'browsing' };

@@ -28,7 +28,7 @@
 	import FolderImport from '$lib/components/pksx/FolderImport.svelte';
 	import { supportsFolderSelection } from '$lib/pksx/folder-import';
 	import { folderOf, supportsSaveFolders } from '$lib/pksx/linked-save-folders';
-	import { recoveryBackupId } from '$lib/pksx/linked-save-sources/runtime';
+	import { guardLinkedDelete } from '$lib/pksx/linked-save-sources/runtime';
 	import { fileEmulator } from '$lib/pksx/linked-save-folders/profiles';
 	import { linkedSaveDiscovery as discovery } from '$lib/pksx/linked-save-folders/runtime.svelte';
 	import type { EngineError } from '$lib/engine';
@@ -951,8 +951,7 @@
 			if (!(await storage.getSave(saveFile.id))) {
 				throw new Error('The selected Save File is no longer available.');
 			}
-			if (await recoveryBackupId(saveFile)) throw new Error('Restore the emulator file first.');
-			await getSaveFileEditCoordinator().deleteSave(saveFile);
+			await guardLinkedDelete(saveFile, () => getSaveFileEditCoordinator().deleteSave(saveFile));
 			discovery.forget(saveFile);
 			invalidateActiveWorkspaceCache(saveFile.id);
 			summonedWorkflow.closeAll();

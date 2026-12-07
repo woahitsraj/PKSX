@@ -15,13 +15,15 @@ src/lib/pksx/linked-save-sources/index.ts export(file: StoredSaveFile, serialize
 src/lib/pksx/linked-save-sources/index.ts loadExternal(file: StoredSaveFile
 src/lib/pksx/linked-save-sources/index.ts recover(file: StoredSaveFile
 src/lib/pksx/linked-save-sources/index.ts reason: 'linked-source-before-export'
-src/lib/pksx/linked-save-sources/runtime.ts export async function recoveryBackupId(
-src/routes/saves/SavesGrid.svelte if (await recoveryBackupId(saveFile)) throw
-src/lib/components/pksx/BackupBrowser.svelte if ((await recoveryBackupId(owner)) === backup.id)
+src/lib/pksx/linked-save-sources/index.ts guardDelete<T>(file: StoredSaveFile
+src/lib/pksx/linked-save-sources/runtime.ts export function guardLinkedDelete<T>(
+src/routes/saves/SavesGrid.svelte await guardLinkedDelete(saveFile,
+src/lib/components/pksx/BackupBrowser.svelte await guardLinkedDelete(
 src/lib/pksx/linked-save-folders/runtime.svelte.ts await importLinkedSave(storage, save, bytes);
 src/lib/pksx/saves/capacitor-storage.ts catalog.saves.find((save) => save.linkedDocumentId === input.linkedDocumentId)
 android/app/src/main/java/com/pksx/app/LinkedSavesPlugin.java private JSONObject source(JSONObject sources, PluginCall call)
 android/app/src/main/java/com/pksx/app/LinkedSavesPlugin.java public void inspect(PluginCall call)
+android/app/src/main/java/com/pksx/app/LinkedSavesPlugin.java public void pending(PluginCall call)
 android/app/src/main/java/com/pksx/app/LinkedSavesPlugin.java public void write(PluginCall call)
 android/app/src/main/java/com/pksx/app/LinkedSavesPlugin.java openFileDescriptor(before.uri, "rwt")
 EOF
@@ -38,12 +40,12 @@ work=$(mktemp -d)
 cp "$model/LinkedSaveExport.tla" "$work/"
 ALL="TypeOK PendingKeepsSaveFile PendingKeepsBackup NoWriteWithoutBackup NoDuplicateSaveFile SourceStaysUsable"
 
-# check NAME EXPECTED SAVE_GUARD BACKUP_GUARD SOURCE_CAN_VANISH DELETE_RACES_EXPORT RULE...
+# check NAME EXPECTED SAVE_GUARD BACKUP_GUARD DELETE_IN_QUEUE RULE...  (SourceCanVanish and DeleteRacesExport are always on)
 check() {
-  name=$1 expected=$2 save_guard=$3 backup_guard=$4 vanish=$5 race=$6
-  shift 6
+  name=$1 expected=$2 save_guard=$3 backup_guard=$4 queue=$5
+  shift 5
   {
-    echo "CONSTANTS GuardDeleteSave = $save_guard GuardDeleteBackup = $backup_guard SourceCanVanish = $vanish DeleteRacesExport = $race"
+    echo "CONSTANTS GuardDeleteSave = $save_guard GuardDeleteBackup = $backup_guard SourceCanVanish = TRUE DeleteRacesExport = TRUE DeleteInQueue = $queue"
     echo "CONSTANTS MaxSaves = 2 MaxLiveBackups = 2 MaxExports = 3"
     echo "INIT Init"
     echo "NEXT Next"
@@ -71,11 +73,10 @@ check() {
   fi
 }
 
-check guarded holds TRUE TRUE FALSE FALSE $ALL
-check reaches-pending-recovery breaks TRUE TRUE FALSE FALSE NeverPending
-check source-can-vanish breaks TRUE TRUE TRUE FALSE PendingKeepsSaveFile
-check delete-races-export breaks TRUE TRUE FALSE TRUE NoWriteWithoutBackup
-check without-delete-save-guard breaks FALSE TRUE FALSE FALSE PendingKeepsSaveFile
-check without-delete-save-guard-symptom breaks FALSE TRUE FALSE FALSE SourceStaysUsable
-check without-delete-backup-guard breaks TRUE FALSE FALSE FALSE PendingKeepsBackup
+check guarded holds TRUE TRUE TRUE $ALL
+check reaches-pending-recovery breaks TRUE TRUE TRUE NeverPending
+check without-delete-save-guard breaks FALSE TRUE TRUE PendingKeepsSaveFile
+check without-delete-save-guard-symptom breaks FALSE TRUE TRUE SourceStaysUsable
+check without-delete-queue breaks TRUE TRUE FALSE NoWriteWithoutBackup
+check without-delete-backup-guard breaks TRUE FALSE TRUE PendingKeepsBackup
 exit $status

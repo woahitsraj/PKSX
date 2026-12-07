@@ -4,10 +4,11 @@
 EXTENDS Naturals, FiniteSets
 
 CONSTANTS
-    GuardDeleteSave,    \* SavesGrid.confirmDelete checks recoveryBackupId
-    GuardDeleteBackup,  \* BackupBrowser.deleteBackup checks recoveryBackupId
+    GuardDeleteSave,    \* guardDelete refuses to delete a Save File with a pending recovery
+    GuardDeleteBackup,  \* guardDelete refuses to delete the pending recovery Backup
     SourceCanVanish,    \* the folder can be unlinked or the file moved, then come back
-    DeleteRacesExport,  \* a delete can commit while an Export or recovery runs
+    DeleteRacesExport,  \* the user can ask for a delete while an Export or recovery runs
+    DeleteInQueue,      \* guardDelete runs in the document's queue
     MaxSaves,           \* Save Files created in one run
     MaxLiveBackups,     \* Backups that exist at one time
     MaxExports          \* Export and recovery attempts in one run
@@ -96,7 +97,7 @@ RescanImport ==
        ELSE UNCHANGED <<imported, nextSave>>
     /\ UNCHANGED <<ext, backups, nextBackup, readable, Journal, op, deleting, exports, unsafeWrite>>
 
-\* checkSources after a scan, and each guard, call observe.
+\* checkSources calls observe after a scan.
 Observe(s) ==
     /\ op = Idle /\ s \in saves /\ ~Rejected(s)
     /\ Inspect(s)
@@ -187,45 +188,57 @@ WriteCommit ==
     /\ UNCHANGED <<ext, Storage, owner, scan, deleting, exports, unsafeWrite>>
 
 \* ---- Delete ----
-\* The guard calls observe, which queues behind a running Export or recovery.
-\* observe returns "unavailable" when inspect rejects or the file is unreadable,
-\* and then the guard passes. The delete itself is not in that queue.
-DeleteSaveCheck(s) ==
-    /\ op = Idle /\ deleting = NoDelete /\ s \in saves
-    /\ IF GuardDeleteSave /\ readable /\ ~Rejected(s)
-       THEN InsPending(s) = {} /\ Inspect(s)
-       ELSE UNCHANGED Journal
+\* The user confirms a delete. Boxes does not block Saves or the Backup Browser
+\* while an Export runs, so this can happen at any step.
+DeleteSaveRequest(s) ==
+    /\ deleting = NoDelete /\ s \in saves /\ (DeleteRacesExport \/ op = Idle)
     /\ deleting' = [kind |-> "save", id |-> s]
-    /\ UNCHANGED <<ext, Storage, op, scan, exports, unsafeWrite>>
+    /\ UNCHANGED <<ext, Storage, Journal, op, scan, exports, unsafeWrite>>
+
+DeleteBackupRequest(b) ==
+    /\ deleting = NoDelete /\ b \in DOMAIN backups /\ (DeleteRacesExport \/ op = Idle)
+    /\ deleting' = [kind |-> "backup", id |-> b]
+    /\ UNCHANGED <<ext, Storage, Journal, op, scan, exports, unsafeWrite>>
+
+\* LinkedSaveSources.guardDelete runs in the document's queue (op = Idle).
+\* An Export of another document does not block it, but the model has one document. It tries
+\* inspect, which can clear a resolved pending record, then reads the plugin's
+\* own record with pending(), which needs no emulator file.
+Tried(s) == readable /\ ~Rejected(s)
+GuardOwner(s) == IF Tried(s) THEN s ELSE owner
+GuardBaseline(s) == IF Tried(s) THEN InsBaseline(s) ELSE baseline
+GuardPending(s) == IF Tried(s) THEN InsPending(s) ELSE pending
+GuardJournal(s) ==
+    owner' = GuardOwner(s) /\ baseline' = GuardBaseline(s) /\ pending' = GuardPending(s)
+Needed(s) == IF GuardOwner(s) = s THEN GuardPending(s) ELSE {}
 
 \* SaveFileEditCoordinator.deleteSave, then CapacitorSavesStorage.deleteSave.
 DeleteSaveCommit ==
-    /\ deleting.kind = "save" /\ (DeleteRacesExport \/ op = Idle)
+    /\ deleting.kind = "save" /\ (op = Idle \/ ~DeleteInQueue)
     /\ LET s == deleting.id IN
-       /\ imported' = [t \in saves \ {s} |-> imported[t]]
-       /\ backups' = [b \in {c \in DOMAIN backups : backups[c].owner # s} |-> backups[b]]
+       IF s \in saves
+       THEN /\ GuardJournal(s)
+            /\ IF GuardDeleteSave /\ Needed(s) # {}
+               THEN UNCHANGED <<imported, backups>>
+               ELSE /\ imported' = [t \in saves \ {s} |-> imported[t]]
+                    /\ backups' = [b \in {c \in DOMAIN backups : backups[c].owner # s} |-> backups[b]]
+       ELSE UNCHANGED <<imported, backups, Journal>>
     /\ deleting' = NoDelete
-    /\ UNCHANGED <<ext, nextSave, nextBackup, readable, Journal, op, scan, exports, unsafeWrite>>
-
-DeleteBackupCheck(b) ==
-    /\ op = Idle /\ deleting = NoDelete
-    /\ b \in DOMAIN backups /\ backups[b].owner \in saves
-    /\ LET s == backups[b].owner IN
-       IF GuardDeleteBackup /\ readable /\ ~Rejected(s)
-       THEN (\A p \in InsPending(s) : p.recoveryBackupId # b) /\ Inspect(s)
-       ELSE UNCHANGED Journal
-    /\ deleting' = [kind |-> "backup", id |-> b]
-    /\ UNCHANGED <<ext, Storage, op, scan, exports, unsafeWrite>>
+    /\ UNCHANGED <<ext, nextSave, nextBackup, readable, op, scan, exports, unsafeWrite>>
 
 \* deleteOwnedBackup checks that the Save File and the Backup still exist.
 DeleteBackupCommit ==
-    /\ deleting.kind = "backup" /\ (DeleteRacesExport \/ op = Idle)
+    /\ deleting.kind = "backup" /\ (op = Idle \/ ~DeleteInQueue)
     /\ LET b == deleting.id IN
        IF b \in DOMAIN backups /\ backups[b].owner \in saves
-       THEN backups' = [c \in DOMAIN backups \ {b} |-> backups[c]]
-       ELSE UNCHANGED backups
+       THEN LET s == backups[b].owner IN
+            /\ GuardJournal(s)
+            /\ IF GuardDeleteBackup /\ \E p \in Needed(s) : p.recoveryBackupId = b
+               THEN UNCHANGED backups
+               ELSE backups' = [c \in DOMAIN backups \ {b} |-> backups[c]]
+       ELSE UNCHANGED <<backups, Journal>>
     /\ deleting' = NoDelete
-    /\ UNCHANGED <<ext, imported, nextSave, nextBackup, readable, Journal, op, scan, exports, unsafeWrite>>
+    /\ UNCHANGED <<ext, imported, nextSave, nextBackup, readable, op, scan, exports, unsafeWrite>>
 
 \* ---- Environment ----
 EmulatorWrite(v) ==
@@ -255,15 +268,15 @@ ObserveAny == \E s \in saves : Observe(s)
 LoadExternalAny == \E s \in saves : LoadExternal(s)
 ExportStartAny == \E s \in saves, v \in Valid : ExportStart(s, v)
 RecoverStartAny == \E s \in saves : RecoverStart(s)
-DeleteSaveCheckAny == \E s \in saves : DeleteSaveCheck(s)
-DeleteBackupCheckAny == \E b \in DOMAIN backups : DeleteBackupCheck(b)
+DeleteSaveRequestAny == \E s \in saves : DeleteSaveRequest(s)
+DeleteBackupRequestAny == \E b \in DOMAIN backups : DeleteBackupRequest(b)
 EmulatorWriteAny == \E v \in Valid : EmulatorWrite(v)
 
 Next ==
     \/ RescanSnapshot \/ RescanImport \/ ObserveAny \/ LoadExternalAny
     \/ ExportStartAny \/ RecoverStartAny
     \/ ExportBackup \/ WriteJournal \/ WriteTruncate \/ WriteBytes \/ WriteCommit
-    \/ DeleteSaveCheckAny \/ DeleteSaveCommit \/ DeleteBackupCheckAny \/ DeleteBackupCommit
+    \/ DeleteSaveRequestAny \/ DeleteSaveCommit \/ DeleteBackupRequestAny \/ DeleteBackupCommit
     \/ EmulatorWriteAny \/ SourceVanishes \/ SourceReturns \/ AppKill
 
 Spec == Init /\ [][Next]_vars

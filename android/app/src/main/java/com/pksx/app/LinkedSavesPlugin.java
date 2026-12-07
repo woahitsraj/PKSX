@@ -160,6 +160,20 @@ public class LinkedSavesPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void pending(PluginCall call) {
+        worker.execute(() -> {
+            try {
+                JSONObject source = sources().optJSONObject(required(call, "identity"));
+                boolean owned = source != null && source.getString("saveFileId").equals(required(call, "saveFileId"));
+                JSONObject pending = owned ? source.optJSONObject("pending") : null;
+                JSObject result = new JSObject();
+                if (pending != null) result.put("recoveryBackupId", pending.getString("recoveryBackupId"));
+                call.resolve(result);
+            } catch (Exception e) { call.reject(e.getMessage(), e); }
+        });
+    }
+
+    @PluginMethod
     public void write(PluginCall call) {
         worker.execute(() -> {
             try {
