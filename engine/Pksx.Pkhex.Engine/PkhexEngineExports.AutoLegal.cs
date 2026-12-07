@@ -50,7 +50,7 @@ public static partial class PkhexEngineExports
             if (save is null)
                 return Failure("unsupported-save", UnsupportedSaveMessage);
             if (save is SAV3Unbound)
-                return Failure("unsupported-save", UnboundLegalityMessage);
+                return Failure("unsupported-save", AutoLegalUnboundMessage);
 
             var source = System.Text.Json.JsonSerializer.Deserialize(
                 sourceJson,
@@ -86,6 +86,8 @@ public static partial class PkhexEngineExports
             return Failure("invalid-stored-pokemon", ex.Message);
         }
     }
+
+    private const string AutoLegalUnboundMessage = "Auto Legal does not support Pokémon Unbound Pokemon yet.";
 
     private static string Failure(string code, string message) =>
         EngineJson.Serialize(EngineResult.Fail(code, message), EngineJsonContext.Default.EngineResultObject);
@@ -142,6 +144,8 @@ public static partial class PkhexEngineExports
         AutoLegalOutcome Done(AutoLegalStatus status, string method, string? reason, PKM? candidate = null) =>
             new(status, method, reason, candidate, timer.ElapsedMilliseconds);
 
+        if (pokemon is PK3Unbound)
+            return Done(AutoLegalStatus.Unresolved, "none", AutoLegalUnboundMessage);
         var analysis = new LegalityAnalysis(pokemon, storageSlotType);
         if (analysis.Valid)
             return Done(AutoLegalStatus.AlreadyLegal, "none", null);
@@ -344,6 +348,7 @@ public static partial class PkhexEngineExports
         new("Met Location", pk => LocationLabel(pk, false, pk.MetLocation), (from, to) => to.MetLocation = from.MetLocation),
         new("Met Level", pk => pk.MetLevel.ToString(), (from, to) => to.MetLevel = from.MetLevel),
         new("Met Date", pk => DateLabel(pk.MetDate), (from, to) => to.MetDate = from.MetDate),
+        new("Hatched from an Egg", pk => pk.WasEgg ? "Yes" : "No", (_, _) => { }),
         new("Egg Location", pk => LocationLabel(pk, true, pk.EggLocation), (from, to) => to.EggLocation = from.EggLocation),
         new("Egg Date", pk => DateLabel(pk.EggMetDate), (from, to) => to.EggMetDate = from.EggMetDate),
         new("Fateful Encounter", pk => pk.FatefulEncounter ? "Yes" : "No", (from, to) => to.FatefulEncounter = from.FatefulEncounter),

@@ -769,7 +769,8 @@ export const legalityReportSchema = z.object({
 	summary: z.string(),
 	fixableProblems: z.array(z.string()).default([]),
 	warnings: z.array(legalityReportLineSchema),
-	messages: z.array(legalityReportLineSchema)
+	messages: z.array(legalityReportLineSchema),
+	autoLegal: z.boolean().optional()
 });
 
 export const pokemonActionKindSchema = z.enum(['legality-fix', 'evolve']);

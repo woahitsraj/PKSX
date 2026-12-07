@@ -977,7 +977,8 @@ public sealed record LegalityReport(
     string Summary,
     List<string> FixableProblems,
     List<LegalityReportLine> Warnings,
-    List<LegalityReportLine> Messages);
+    List<LegalityReportLine> Messages,
+    bool AutoLegal = true);
 
 public sealed record PokemonActionChange(string Field, string Before, string After);
 

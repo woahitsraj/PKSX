@@ -25,7 +25,8 @@ internal static class UnboundLegality
                 + " Encounters and locations are not checked.",
             [.. Fixes.Where(fix => problems.Any(problem => problem.FixId == fix.Id)).Select(fix => fix.Label)],
             problems,
-            problems);
+            problems,
+            AutoLegal: false);
     }
 
     public static List<LegalityReportLine> Check(PK3Unbound pokemon, StorageSlotType slot)

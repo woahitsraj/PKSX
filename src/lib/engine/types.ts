@@ -612,6 +612,7 @@ export type LegalityReport = {
 	fixableProblems: string[];
 	warnings: LegalityReportLine[];
 	messages: LegalityReportLine[];
+	autoLegal?: boolean;
 };
 
 export type PokemonActionKind = 'legality-fix' | 'evolve';

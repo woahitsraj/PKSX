@@ -61,7 +61,9 @@
 	);
 	const canApplyAllFixes = $derived(Boolean(actionReady && allLegalityFixOperation(actionReady)));
 	const applying = $derived(actionState.status === 'applying');
-	const canAutoLegal = $derived(Boolean(actionReady && report && !report.legal));
+	const canAutoLegal = $derived(
+		Boolean(actionReady && report && !report.legal && report.autoLegal !== false)
+	);
 	const canApplyAutoLegal = $derived(Boolean(autoLegalOperation(autoLegal)));
 
 	$effect(() =>

@@ -9,6 +9,19 @@
 
 	let { state, pokemonLabel }: Props = $props();
 	const preview = $derived(state.status === 'ready' ? state.preview : null);
+	const encounterFields = [
+		'Hatched from an Egg',
+		'Origin Game',
+		'Met Location',
+		'Met Level',
+		'Egg Location',
+		'Fateful Encounter'
+	];
+	const encounterChanges = $derived(
+		preview?.status === 'repaired'
+			? preview.changes.filter((change) => encounterFields.includes(change.field))
+			: []
+	);
 	const remaining = $derived(
 		preview?.status === 'unresolved'
 			? preview.source.warnings.filter((line) => line.severity === 'Invalid')
@@ -33,10 +46,19 @@
 				The Legality Check passes for this candidate. Apply writes these {preview.changes.length}
 				changes.
 			</p>
-			{#if preview.method === 'automod'}
-				<p data-auto-legal-encounter-note>
-					This candidate uses a different encounter. Check the met and egg data before Apply.
-				</p>
+			{#if encounterChanges.length > 0}
+				<div class="warning" aria-label="Encounter warning" data-auto-legal-encounter-warning>
+					<strong>Warning: this candidate changes where the Pokemon came from.</strong>
+					<ul>
+						{#each encounterChanges as change (change.field)}
+							<li>
+								{change.field === 'Hatched from an Egg' && change.after === 'Yes'
+									? 'It becomes hatched from an Egg.'
+									: `${change.field}: ${change.before || 'None'} → ${change.after || 'None'}`}
+							</li>
+						{/each}
+					</ul>
+				</div>
 			{/if}
 		{:else if preview?.status === 'already-legal'}
 			<p>This Pokemon is already legal. Nothing changes.</p>
@@ -137,6 +159,27 @@
 	li span {
 		color: var(--ink);
 		font: 750 var(--pksx-type-label) var(--pksx-font-sans);
+	}
+
+	.warning {
+		display: grid;
+		gap: 2px;
+		padding: var(--pksx-space-1) var(--pksx-space-2);
+		border-left: 4px solid var(--pksx-color-feedback-warning);
+		background: color-mix(in srgb, var(--pksx-color-feedback-warning) 12%, transparent);
+		color: var(--ink);
+	}
+
+	.warning ul {
+		padding-left: var(--pksx-space-2);
+		list-style: disc;
+	}
+
+	.warning li {
+		padding: 0;
+		border: 0;
+		color: var(--ink);
+		font-size: var(--pksx-type-body);
 	}
 
 	del {

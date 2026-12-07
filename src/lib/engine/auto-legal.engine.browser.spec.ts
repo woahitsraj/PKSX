@@ -6,6 +6,7 @@ import xUrl from '../../../test-fixtures/save-files/bl1ndbeholder-pokemon-saves/
 import moonUrl from '../../../test-fixtures/save-files/bl1ndbeholder-pokemon-saves/moon/011020252257.sav?url';
 import swordUrl from '../../../test-fixtures/save-files/raj-pokemon-save-backups/switch/pokemon-sword-2025-03-24-main.sav?url';
 import colosseumUrl from '../../../test-fixtures/save-files/bl1ndbeholder-pokemon-saves/colosseum/011020251345.gci?url';
+import unboundUrl from '../../../test-fixtures/save-files/raj-pokemon-save-backups/gba/pokemon-unbound-2.1.1.1.sav?url';
 import platinumUrl from '../../../test-fixtures/save-files/raj-pokemon-save-backups/nds/pokemon-platinum-eu.sav?url';
 
 const fieldsOf = (changes: { field: string }[]) => changes.map((change) => change.field);
@@ -256,5 +257,21 @@ describe('Auto Legal through the browser-wasm bundle', () => {
 			if (!preview.ok) throw new Error(preview.error.message);
 			expect(preview.value.elapsedMilliseconds).toBeLessThan(15_000);
 		}
+	});
+
+	test('does not offer Auto Legal for Pokemon Unbound and keeps its report', async () => {
+		const engine = await createPkhexEngine();
+		const bytes = await fixture(unboundUrl);
+		const workspace = await engine.loadSaveWorkspace(bytes, 'unbound.sav', 0);
+		if (!workspace.ok) throw new Error(workspace.error.message);
+		const slot = workspace.value.partySlots.find((candidate) => !candidate.isEmpty);
+		if (!slot) throw new Error('Expected an Unbound Party Pokemon.');
+		const source: SaveSlotRef = { zone: 'party', slot: slot.slot };
+		const preview = await engine.previewPokemonActions(bytes, 'unbound.sav', source);
+		if (!preview.ok) throw new Error(preview.error.message);
+		expect(preview.value.legalityReport.summary).toContain('Pokémon Unbound');
+		expect(preview.value.legalityReport.autoLegal).toBe(false);
+		const autoLegal = await engine.previewAutoLegal(bytes, 'unbound.sav', source);
+		expect(autoLegal).toMatchObject({ ok: false, error: { code: 'unsupported-save' } });
 	});
 });
