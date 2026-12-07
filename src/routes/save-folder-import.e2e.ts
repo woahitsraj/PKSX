@@ -152,7 +152,9 @@ test('a run with no successful imports keeps the previous active Save File', asy
 	await importSaveThroughSaves(page, {
 		name: 'previous.sav',
 		mimeType: 'application/octet-stream',
-		buffer: await readFile(path.join(folder, 'emerald.sav'))
+		buffer: await readFile(
+			path.join(fixtures, 'raj-pokemon-save-backups/nds/pokemon-platinum-eu.sav')
+		)
 	});
 	const dialog = await scanFolder(page, folder);
 	await gateRead(page, '.sav', 'fail');
@@ -241,4 +243,26 @@ test.describe('compact layout', () => {
 			await expect(dialog.locator('ul button').last()).toBeInViewport();
 			await expect(dialog.locator('ul button').first()).not.toBeInViewport();
 		});
+});
+
+test('leaves exact copies of stored Save Files unchecked in a folder scan', async ({
+	page
+}, testInfo) => {
+	const folder = await makeFolder(testInfo.outputPath('saves'));
+	await loadRoute(page, '/');
+	await importSaveThroughSaves(
+		page,
+		path.join(fixtures, 'bl1ndbeholder-pokemon-saves/emerald-011020251345.sav')
+	);
+	const dialog = await scanFolder(page, folder);
+	const rows = dialog.getByRole('list', { name: 'Saves in folder' });
+	const copies = rows.getByRole('button', { pressed: false });
+	await expect(copies).toHaveCount(2);
+	for (const row of [0, 1])
+		await expect(copies.nth(row)).toContainText('Already in Saves as emerald-011020251345.sav');
+	await expect(rows.getByRole('button', { pressed: true })).toContainText('gen4-diamond.sav');
+
+	await copies.first().click();
+	await dialog.getByRole('button', { name: 'Import 2 saves' }).click();
+	await expect(page.locator('.save-card')).toHaveCount(3);
 });

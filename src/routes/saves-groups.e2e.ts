@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import path from 'node:path';
 import { readFile } from 'node:fs/promises';
 import { loadRoute, reloadRoute, settleMotion } from './route-load.e2e-helper';
+import { chooseImportAsNew } from './save-import.e2e-helper';
 
 const fixtures = path.resolve('test-fixtures/save-files');
 const emerald = path.join(fixtures, 'bl1ndbeholder-pokemon-saves/emerald-011020251345.sav');
@@ -50,6 +51,7 @@ for (const height of [336, 720]) {
 			mimeType: 'application/octet-stream',
 			buffer: await readFile(emerald)
 		});
+		await chooseImportAsNew(page);
 		await expect(page.getByRole('button', { name: /^Choose a Pokemon Emerald/ })).toBeVisible();
 		await input.setInputFiles(platinum);
 		const group = page.getByRole('button', {
@@ -128,3 +130,30 @@ for (const height of [336, 720]) {
 		await expect(page.locator('.game-card')).toHaveCount(0);
 	});
 }
+
+test('Import as New and Replace Existing keep the By game group count right', async ({ page }) => {
+	const revised = Buffer.from(await readFile(emerald));
+	revised[revised.length - 1] ^= 0xff;
+	await chooseView(page, 'By game');
+	await loadRoute(page, '/saves');
+	const input = page.locator('#save-file-input');
+	await input.setInputFiles(emerald);
+	await expect(page.getByRole('button', { name: /^Open emerald-011020251345\.sav/ })).toBeVisible();
+
+	await input.setInputFiles({
+		name: 'revised.sav',
+		mimeType: 'application/octet-stream',
+		buffer: revised
+	});
+	await chooseImportAsNew(page);
+	const group = page.getByRole('button', {
+		name: 'Choose a Pokemon Emerald Save File, 2 Save Files'
+	});
+	await expect(group).toBeVisible();
+
+	await input.setInputFiles(emerald);
+	await page.getByRole('button', { name: /^Replace revised\.sav/ }).click({ timeout: 60_000 });
+	await expect(page.getByText('revised.sav replaced with emerald-011020251345.sav.')).toBeVisible();
+	await expect(group).toBeVisible();
+	await expect(page.locator('.save-card')).toHaveCount(1);
+});

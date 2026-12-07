@@ -76,7 +76,7 @@
 			return candidate.result.ok ? 'Imported' : 'Import failed. ' + candidate.result.error;
 		if (candidate.status === 'unsupported') return 'Not a supported save';
 		if (candidate.status === 'unreadable') return 'Could not read this file';
-		return [candidate.game, candidate.trainer].filter(Boolean).join(' · ');
+		return [candidate.game, candidate.trainer, candidate.match].filter(Boolean).join(' · ');
 	}
 
 	async function focus(key: string) {
@@ -131,10 +131,16 @@
 
 	onMount(() => {
 		void focus('cancel');
-		void scanFolderFiles(files, getPkhexEngine(), controller.signal, (candidate) => {
-			candidates.push(candidate);
-			if (candidate.status === 'recognized') selected[candidate.path] = true;
-		})
+		void scanFolderFiles(
+			files,
+			getSavesStorage(),
+			getPkhexEngine(),
+			controller.signal,
+			(candidate) => {
+				candidates.push(candidate);
+				if (candidate.status === 'recognized') selected[candidate.path] = !candidate.exactCopy;
+			}
+		)
 			.then((value) => (rejected = value))
 			.catch((error) => {
 				if (!controller.signal.aborted)

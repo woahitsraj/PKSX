@@ -2,6 +2,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
 import path from 'node:path';
 import { expectBoxesReady } from './boxes-ready.e2e-helper';
 import { loadRoute, reloadRoute } from './route-load.e2e-helper';
+import { chooseImportAsNew } from './save-import.e2e-helper';
 
 const fixtures = 'test-fixtures/save-files';
 const moonSaves = ['011020252257.sav', '021020252230'];
@@ -15,6 +16,8 @@ async function importSaves(page: Page) {
 	];
 	for (const [index, file] of files.entries()) {
 		await page.locator('#save-file-input').setInputFiles(path.resolve(fixtures, file));
+		// The two Moon fixtures have the same bytes.
+		if (index === 1) await chooseImportAsNew(page);
 		await expect(page.locator('.save-card')).toHaveCount(index + 1, { timeout: 60_000 });
 	}
 	await expect(page.locator('.save-card[aria-busy="true"]')).toHaveCount(0, { timeout: 60_000 });
