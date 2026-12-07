@@ -62,6 +62,10 @@ for (const height of [336, 720]) {
 		await expect(group).toBeVisible();
 		await expect(platinumCard).toBeVisible();
 		await expect(page.locator('.save-card')).toHaveCount(2);
+		await expect(page.locator('#saves-target-game-E [data-game-art="cover"] img')).toHaveAttribute(
+			'src',
+			'/game-art/emerald.webp'
+		);
 
 		const grid = page.getByRole('grid', { name: 'Saves collections' });
 		const chooser = page.getByRole('dialog', { name: 'Choose Pokemon Emerald Save File' });

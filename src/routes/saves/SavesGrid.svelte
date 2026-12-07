@@ -1532,13 +1532,14 @@
 									>
 										<button
 											type="button"
-											class="card-main"
+											class="card-main save-main"
 											data-pksx-control-category="card"
 											tabindex="-1"
 											aria-label={`Choose a ${title} Save File, ${entry.saveFiles.length} Save Files`}
 											onpointerdown={(event) => event.preventDefault()}
 											onclick={() => openChooser(entry.game)}
 										>
+											<GameArt gameVersion={entry.game} />
 											<span class="card-heading">
 												<strong>{title}</strong>
 												{#if active}<em>Active</em>{/if}
@@ -2090,14 +2091,12 @@
 		margin-top: auto;
 	}
 
-	.save-main .card-stats {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 0 var(--pksx-space-2);
-	}
-
 	.save-main .card-stats span {
 		white-space: nowrap;
+	}
+
+	.save-main .card-stats span:not(:last-child) {
+		margin-right: var(--pksx-space-1);
 	}
 
 	.card-main.storage-main {
