@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { SaveSummary } from '$lib/engine';
 import type { StoredSaveFile } from '$lib/pksx/saves';
-import { findSaveImportMatches } from './save-import-match';
+import {
+	describeSaveImportMatches,
+	findSaveImportMatches,
+	saveImportMatchChoice
+} from './save-import-match';
 
 const summary = (rawTrainerId: number, rawSecretId = 0) =>
 	({ saveType: 'SAV3E', gameVersionId: 3, rawTrainerId, rawSecretId }) as SaveSummary;
@@ -44,5 +48,14 @@ describe('findSaveImportMatches', () => {
 			['a', true],
 			['b', false]
 		]);
+	});
+});
+
+describe('describeSaveImportMatches', () => {
+	it('names hidden Save Files as hidden', () => {
+		const hidden = { id: 'a', originalFileName: 'a.sav', hidden: true } as StoredSaveFile;
+		const match = { saveFile: hidden, summary: summary(1), exact: true };
+		expect(describeSaveImportMatches([match])).toBe('Already in Saves as a.sav (hidden)');
+		expect(saveImportMatchChoice(match, false).hidden).toBe(true);
 	});
 });

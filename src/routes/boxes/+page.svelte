@@ -7998,7 +7998,11 @@
 					allowDirty: pending.confirmDirtyId === match.id
 				});
 				saveFile = await storage.setActiveSaveFileId(saveFile.id);
-				message = `${match.name} replaced with ${pending.fileName}.`;
+				// The primary pane reopens the replaced Save File; another pane would keep its old bytes.
+				for (const pane of workbenchPanes.slice(1))
+					if (pane.source.type === 'save-file' && pane.source.id === saveFile.id)
+						await closePane(pane.id);
+				message = `${match.name} replaced with ${pending.fileName}.${match.hidden ? ' It stays hidden.' : ''}`;
 			} else {
 				saveFile = await storage.importSave({
 					bytes: pending.bytes,

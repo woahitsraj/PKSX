@@ -35,6 +35,7 @@
 						: 'Replace Existing',
 			detail: [
 				match.exact ? 'Exact copy' : 'Different revision',
+				match.hidden ? 'Hidden' : null,
 				match.game,
 				match.trainer,
 				match.fileName,

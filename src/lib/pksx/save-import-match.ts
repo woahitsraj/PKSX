@@ -71,9 +71,12 @@ export function describeSaveImportMatches(matches: SaveImportMatch[]) {
 	if (!matches.length) return undefined;
 	const exact = matches.find((match) => match.exact);
 	return exact
-		? 'Already in Saves as ' + getSaveDisplayName(exact.saveFile)
-		: 'Another revision of ' +
-				matches.map((match) => getSaveDisplayName(match.saveFile)).join(', ');
+		? 'Already in Saves as ' + matchName(exact.saveFile)
+		: 'Another revision of ' + matches.map((match) => matchName(match.saveFile)).join(', ');
+}
+
+function matchName(saveFile: StoredSaveFile) {
+	return getSaveDisplayName(saveFile) + (saveFile.hidden ? ' (hidden)' : '');
 }
 
 /** What the import dialog shows for one match. */
@@ -86,6 +89,7 @@ export type SaveImportMatchChoice = {
 	exact: boolean;
 	dirty: boolean;
 	linked: boolean;
+	hidden: boolean;
 };
 
 export function saveImportMatchChoice(
@@ -101,6 +105,7 @@ export function saveImportMatchChoice(
 		trainer: `${summary.trainerName || 'Unknown Trainer'} · ID ${summary.trainerId}`,
 		exact: match.exact,
 		dirty,
-		linked: Boolean(saveFile.linkedDocumentId)
+		linked: Boolean(saveFile.linkedDocumentId),
+		hidden: Boolean(saveFile.hidden)
 	};
 }

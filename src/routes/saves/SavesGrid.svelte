@@ -862,7 +862,13 @@
 			});
 			closeImportMatch();
 			const active = await storage.setActiveSaveFileId(replaced.id);
-			await finishImport(active, match.name + ' replaced with ' + pending.fileName + '.');
+			await finishImport(
+				active,
+				match.name +
+					' replaced with ' +
+					pending.fileName +
+					(match.hidden ? '. It stays hidden.' : '.')
+			);
 		} catch (error) {
 			if (getErrorMessage(error) === confirmReplaceDirty && match) {
 				pending.confirmDirtyId = match.id;
