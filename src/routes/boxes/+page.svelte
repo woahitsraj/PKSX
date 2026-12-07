@@ -4412,13 +4412,20 @@
 				? lastDomFocusedSaveSlot
 				: source;
 		const controllerSource = controllerFocusedSaveSlot();
-		if (!controllerSource) return recentSource;
+		if (!controllerSource) return recentSource && currentSaveSlot(recentSource);
 		return recentSource?.pane.id === controllerSource.pane.id &&
 			recentSource.pane.source.type === controllerSource.pane.source.type &&
 			recentSource.pane.source.id === controllerSource.pane.source.id &&
 			slotRefKey(recentSource.ref) === slotRefKey(controllerSource.ref)
-			? recentSource
+			? currentSaveSlot(recentSource)
 			: controllerSource;
+	}
+
+	// A remembered source keeps its pane and Slot, but the Slot contents can change after focus.
+	function currentSaveSlot(source: DomFocusedSaveSlot): DomFocusedSaveSlot | null {
+		const pane = workbenchPanes.find((candidate) => candidate.id === source.pane.id);
+		const slot = pane && slotForRef(source.ref, pane);
+		return pane && slot ? { pane, ref: source.ref, slot } : null;
 	}
 
 	function captureTransferSource(event: PointerEvent) {
