@@ -1,4 +1,4 @@
-import catalogManifest from './catalog.generated.json';
+import catalogManifest from './runtime.generated.json';
 
 export type GamePlatform = 'gb' | 'gbc' | 'gba' | 'nds' | '3ds' | 'gcn' | 'wii' | 'switch';
 
@@ -6,10 +6,8 @@ export type GameArtCover = {
 	title: string;
 	platform: GamePlatform;
 	path: string;
-	sourceUrl: string;
 	width: number;
 	height: number;
-	byteSize: number;
 };
 
 export type GameArt = {

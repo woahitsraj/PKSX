@@ -40,8 +40,8 @@ Pokémon Unbound is a fan game and has no box art. `GN`, `RBY`, and `GSC` cover 
 ## Files
 
 - `scripts/download-game-art-catalog.ts` holds the checked-in mapping: cover id to exact source file name or Wikipedia file, and engine game version to platform and cover ids. Source file names are never guessed. A source path that is a symbolic link fails the download.
-- `pnpm game-art:download` is a manual maintainer step. It downloads each pinned scan, resizes it to fit 256 by 256 pixels, and writes WebP files to `static/game-art` and the manifest to `src/lib/pksx/game-art-catalog/catalog.generated.json`. Normal installs, builds, and CI never access the network for art.
-- `pnpm game-art:validate` is offline. It checks that the manifest agrees with the mapping in the script, that each file exists with the recorded format, dimensions, and byte size, and that no file is unreferenced.
+- `pnpm game-art:download` is a manual maintainer step. It downloads each pinned scan, resizes it to fit 256 by 256 pixels, and writes WebP files to `static/game-art`. It writes the full manifest, with the source URL and byte size of each cover, to `catalog.generated.json`, and the fields that the app needs to `runtime.generated.json`, both in `src/lib/pksx/game-art-catalog`. The app bundles only the runtime file. Normal installs, builds, and CI never access the network for art.
+- `pnpm game-art:validate` is offline. It checks that the manifest agrees with the mapping in the script, that the runtime file matches the manifest, that each file exists with the recorded format, dimensions, and byte size, and that no file is unreferenced.
 - The service worker precaches `static/game-art` through `$service-worker.files`, the same as the sprite catalogs.
 
 The committed catalog has 42 covers and 739,936 bytes. It maps 62 engine game versions, 4 of them without a cover.

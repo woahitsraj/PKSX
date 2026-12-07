@@ -206,6 +206,8 @@ type Manifest = {
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const artDirectory = path.join(root, 'static/game-art');
 const manifestPath = path.join(root, 'src/lib/pksx/game-art-catalog/catalog.generated.json');
+// The app bundles only these fields. Sources and sizes stay in the full manifest.
+const runtimePath = path.join(root, 'src/lib/pksx/game-art-catalog/runtime.generated.json');
 const maxSide = 256;
 
 function sourceUrl(platform: Platform, source: string | WikipediaFile) {
@@ -295,14 +297,24 @@ async function download() {
 		versions: versionMap
 	};
 	await mkdir(path.dirname(manifestPath), { recursive: true });
-	await writeFile(
-		manifestPath,
-		await format(JSON.stringify(manifest), {
-			...(await resolveConfig(manifestPath)),
-			parser: 'json'
-		})
-	);
+	await writeJson(manifestPath, manifest);
+	await writeJson(runtimePath, runtimeManifest(manifest));
 	console.log(`${manifest.summary.coverCount} covers, ${manifest.summary.byteSize} bytes`);
+}
+
+function runtimeManifest({ covers: entries, versions: versionMap }: Manifest) {
+	const runtimeCovers = Object.fromEntries(
+		Object.entries(entries).map(([id, { title, platform, path, width, height }]) => [
+			id,
+			{ title, platform, path, width, height }
+		])
+	);
+	return { covers: runtimeCovers, versions: versionMap };
+}
+
+async function writeJson(file: string, value: unknown) {
+	const options = { ...(await resolveConfig(file)), parser: 'json' };
+	await writeFile(file, await format(JSON.stringify(value), options));
 }
 
 async function validate() {
@@ -310,6 +322,16 @@ async function validate() {
 	const problems: string[] = [];
 	if (JSON.stringify(manifest.versions) !== JSON.stringify(versionEntries())) {
 		problems.push('versions differ from the mapping in this script');
+	}
+	const runtime = await readFile(runtimePath, 'utf8').catch(() => '');
+	if (
+		runtime !==
+		(await format(JSON.stringify(runtimeManifest(manifest)), {
+			...(await resolveConfig(runtimePath)),
+			parser: 'json'
+		}))
+	) {
+		problems.push('runtime manifest differs from the full manifest');
 	}
 	if (Object.keys(manifest.covers).join() !== Object.keys(covers).join()) {
 		problems.push('covers differ from the mapping in this script');
