@@ -18,7 +18,7 @@ src/lib/pksx/linked-save-sources/index.ts reason: 'linked-source-before-export'
 src/lib/pksx/linked-save-sources/index.ts guardDelete<T>(file: StoredSaveFile
 src/lib/pksx/linked-save-sources/runtime.ts export function guardLinkedDelete<T>(
 src/routes/saves/SavesGrid.svelte await guardLinkedDelete(saveFile,
-src/lib/components/pksx/BackupBrowser.svelte await guardLinkedDelete(owner,
+src/lib/components/pksx/BackupBrowser.svelte await guardLinkedDelete(
 src/lib/pksx/linked-save-folders/runtime.svelte.ts await importLinkedSave(storage, save, bytes);
 src/lib/pksx/saves/capacitor-storage.ts catalog.saves.find((save) => save.linkedDocumentId === input.linkedDocumentId)
 android/app/src/main/java/com/pksx/app/LinkedSavesPlugin.java private JSONObject source(JSONObject sources, PluginCall call)

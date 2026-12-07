@@ -188,12 +188,17 @@
 	}
 
 	async function deleteBackup(backup: BackupMetadata) {
-		if (!owner || busy) return;
+		const file = owner;
+		if (!file || busy) return;
 		const deletedIndex = backups.findIndex(({ id }) => id === backup.id);
 		browserState = { kind: 'working', action: 'delete', backup };
 		errorMessage = null;
 		try {
-			await guardLinkedDelete(owner, () => deleteOwnedBackup({ storage, owner, backup }), backup.id);
+			await guardLinkedDelete(
+				file,
+				() => deleteOwnedBackup({ storage, owner: file, backup }),
+				backup.id
+			);
 			await reloadBackups();
 			selectedBackupId = backups[deletedIndex]?.id ?? backups[deletedIndex - 1]?.id ?? null;
 			browserState = { kind: 'browsing' };
