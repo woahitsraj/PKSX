@@ -6029,6 +6029,7 @@
 	}
 
 	function requestClosePokemonEditor() {
+		if (busy) return;
 		const result = requestPokemonEditorDismiss(pokemonEditorSession, pokemonEditorDraftDirty);
 		pokemonEditorSession = result.session;
 		if (result.effect === 'dismiss') {
