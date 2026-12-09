@@ -83,7 +83,7 @@ The Pokemon sprite images under `static/sprites/pokemon` come from the PokemonDB
 
 https://pokemondb.net/sprites
 
-PKSX packages these images according to PokemonDB's guidance that sites may save and self-host the images instead of hotlinking them. These images are third-party content and are not licensed under the PKSX GPL license. Their source URLs and retrieval dates appear in `static/sprites/pokemon/catalog.json`.
+PKSX packages these images according to PokemonDB's guidance that sites may save and self-host the images instead of hotlinking them. These images are third-party content and are not licensed under the PKSX GPL license. Their source URLs and retrieval dates appear in `static/sprites/pokemon/catalog.json`. The Scarlet and Violet icons under `static/sprites/pokemon/icons` come from the same gallery, and `scripts/data/icon-sprite-catalog.json` records their source URLs and retrieval date.
 
 ## PokeAPI item sprite images
 
