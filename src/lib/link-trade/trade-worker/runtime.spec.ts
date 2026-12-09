@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
 	tradeWorkerMessageSchema,
 	type RadioPort,
@@ -16,27 +16,78 @@ import { PortError, TradeWorkerRuntime } from './runtime';
 import type { Clock } from './serial-port';
 import vectors from './test-vectors.json';
 
-/** Real timers, `factor` times faster: the protocol's own timings, compressed. */
-function scaledClock(factor: number): Clock {
+/** Real work the protocol awaits; simulated time must not pass while any of it is pending. */
+let pendingWork = 0;
+const afterWork: Array<() => void> = [];
+function track<T>(work: Promise<T>): Promise<T> {
+	pendingWork += 1;
+	return work.finally(() => {
+		if (--pendingWork === 0) for (const resume of afterWork.splice(0)) resume();
+	});
+}
+const subtle = globalThis.crypto.subtle;
+for (const method of ['importKey', 'encrypt', 'decrypt', 'digest', 'sign'] as const) {
+	const original = subtle[method].bind(subtle) as (...args: unknown[]) => Promise<unknown>;
+	vi.spyOn(subtle, method).mockImplementation(((...args: unknown[]) =>
+		track(original(...args))) as never);
+}
+const readBody = Response.prototype.arrayBuffer;
+vi.spyOn(Response.prototype, 'arrayBuffer').mockImplementation(function (this: Response) {
+	return track(readBody.call(this));
+});
+
+/**
+ * Simulated time: sleeps end one at a time in deadline order, and only when no tracked
+ * work is pending, so the outcome does not depend on how fast the machine runs.
+ */
+const clocks: Array<{ stop: () => void }> = [];
+function simulatedClock(): Clock {
 	let now = 0;
+	let order = 0;
+	let scheduled = false;
+	let stopped = false;
+	const sleepers: Array<{ deadline: number; order: number; wake: () => void }> = [];
+	const step = () => {
+		scheduled = false;
+		if (stopped || sleepers.length === 0) return;
+		if (pendingWork > 0) return void afterWork.push(schedule);
+		sleepers.sort((a, b) => a.deadline - b.deadline || a.order - b.order);
+		const next = sleepers.shift()!;
+		now = Math.max(now, next.deadline);
+		next.wake();
+		schedule();
+	};
+	// The next step runs after the woken code's microtasks, so new sleeps and work count first.
+	function schedule() {
+		if (scheduled || stopped) return;
+		scheduled = true;
+		setImmediate(step);
+	}
+	clocks.push({ stop: () => (stopped = true) });
 	return {
 		now: () => now,
 		sleep: (ms, signal) =>
 			new Promise((resolve) => {
 				if (signal?.aborted) return resolve();
-				const deadline = now + ms;
-				const timer = setTimeout(() => done(true), ms / factor);
-				const abort = () => done(false);
-				signal?.addEventListener('abort', abort, { once: true });
-				function done(elapsed: boolean) {
-					clearTimeout(timer);
+				const sleeper = { deadline: now + ms, order: order++, wake: () => finish() };
+				const abort = () => {
+					const index = sleepers.indexOf(sleeper);
+					if (index >= 0) sleepers.splice(index, 1);
+					finish();
+				};
+				function finish() {
 					signal?.removeEventListener('abort', abort);
-					if (elapsed) now = Math.max(now, deadline);
 					resolve();
 				}
+				signal?.addEventListener('abort', abort, { once: true });
+				sleepers.push(sleeper);
+				schedule();
 			})
 	};
 }
+afterEach(() => {
+	for (const clock of clocks.splice(0)) clock.stop();
+});
 
 const keys = Object.fromEntries(
 	Object.entries(vectors.keys).map(([name, hex]) => [name, fromHex(hex)])
@@ -50,7 +101,7 @@ function harness(
 	storedKeys: SwitchKeys | null = keys,
 	image: Uint8Array = firmware
 ) {
-	const clock = scaledClock(10);
+	const clock = simulatedClock();
 	const keyStore = memoryKeyStore(storedKeys);
 	const messages: TradeWorkerMessage[] = [];
 	let radio: FakeTradeRadio | null = null;
