@@ -5,7 +5,7 @@ import XCTest
 
 @MainActor
 final class ControllerNavigationTests: XCTestCase {
-    // A cold CI simulator can freeze WebKit for about 15 s each time its GPU process hangs.
+    // A cold or reloading CI WebView can freeze for 15 to 21 s, for example when its GPU process hangs.
     private let coldStartTimeout: TimeInterval = 120
     private var controller: GCController!
 
@@ -339,7 +339,11 @@ final class ControllerNavigationTests: XCTestCase {
         let originValue = try await webView.evaluateJavaScript("performance.timeOrigin")
         let previousOrigin = try XCTUnwrap(originValue as? Double)
         _ = try await webView.evaluateJavaScript("location.reload()")
-        try await waitForJavaScript("performance.timeOrigin !== \(previousOrigin)", in: webView)
+        try await waitForJavaScript(
+            "performance.timeOrigin !== \(previousOrigin)",
+            in: webView,
+            timeout: coldStartTimeout
+        )
         let reloaded = try await controllerSurface()
         try await waitForJavaScript(
             "document.querySelector('.box-title h2')?.textContent?.includes('Box 01')",
@@ -454,7 +458,7 @@ final class ControllerNavigationTests: XCTestCase {
             try await Task.sleep(nanoseconds: 100_000_000)
         }
         let state = try? await webView.evaluateJavaScript(
-            "JSON.stringify({url: location.href, text: document.body.innerText.slice(0, 500), activeId: document.activeElement?.id, dialogs: [...document.querySelectorAll('[role=dialog]')].map(dialog => dialog.getAttribute('aria-label')), controllerEvents: window.__pksxControllerEvents})"
+            "JSON.stringify({url: location.href, text: document.body?.innerText.slice(0, 500), activeId: document.activeElement?.id, dialogs: [...document.querySelectorAll('[role=dialog]')].map(dialog => dialog.getAttribute('aria-label')), controllerEvents: window.__pksxControllerEvents})"
         )
         XCTFail("Timed out waiting for JavaScript: \(script), state: \(state ?? "unavailable")")
     }
