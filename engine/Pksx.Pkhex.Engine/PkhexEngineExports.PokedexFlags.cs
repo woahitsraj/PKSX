@@ -52,10 +52,14 @@ internal static class PokedexFlags
                 }
                 break;
             case SAV7 s7 when !seen:
-                for (var r = 0; r < 4; r++)
+                // PKHeX's Generation 7 Seen None also clears every alternate form entry.
+                foreach (var entry in FormEntries7(s7, species).Select(f => f.Entry).Prepend(species - 1))
                 {
-                    s7.Zukan.SetSeen(species, r, false);
-                    s7.Zukan.SetDisplayed(species - 1, r, false);
+                    for (var r = 0; r < 4; r++)
+                    {
+                        s7.Zukan.SetSeen((ushort)(entry + 1), r, false);
+                        s7.Zukan.SetDisplayed(entry, r, false);
+                    }
                 }
                 break;
             case SAV7 s7 when !s7.Zukan.GetSeen(species):
@@ -250,17 +254,25 @@ internal static class PokedexFlags
             var lang = language;
             flags.Add(new($"Language: {Languages7[lang]}", dex.GetLanguageFlag(index, lang), on => dex.SetLanguageFlag(index, lang, on)));
         }
-        var formCount = save.Personal[species].FormCount;
         var names = FormNames(save, species);
-        for (var form = 1; form < formCount; form++)
+        foreach (var (form, entry) in FormEntries7(save, species))
         {
-            var entry = dex.GetDexFormIndex(species, formCount, form);
-            if (entry < 0)
-                continue;
             var name = FormName(names, form);
             AddRegions(flags, name is "Male" or "Female" ? "" : $" ({name})", dex.GetBaseSpeciesGenderValue(entry), region => dex.GetSeen((ushort)(entry + 1), region), (region, on) => dex.SetSeen((ushort)(entry + 1), region, on), region => dex.GetDisplayed(entry, region), (region, on) => dex.SetDisplayed(entry, region, on));
         }
         return flags;
+    }
+
+    // PKHeX's GetAllFormEntries skips some forms, such as Totem Raticate, so this walks every form.
+    private static IEnumerable<(int Form, int Entry)> FormEntries7(SAV7 save, ushort species)
+    {
+        var formCount = save.Personal[species].FormCount;
+        for (var form = 1; form < formCount; form++)
+        {
+            var entry = save.Zukan.GetDexFormIndex(species, formCount, form);
+            if (entry >= 0)
+                yield return (form, entry);
+        }
     }
 
     private static void AddRegions(List<PokedexFlag> flags, string suffix, byte gender, Func<int, bool> seen, Action<int, bool> setSeen, Func<int, bool> displayed, Action<int, bool> setDisplayed, Action? clearCaught = null)

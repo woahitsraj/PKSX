@@ -409,6 +409,29 @@ test.each([
 	60_000
 );
 
+test.each([
+	'pkmds-blazor/pokemon-sun.sav',
+	'bl1ndbeholder-pokemon-saves/ultra-sun/011020252224.sav'
+])(
+	'Generation 7 Seen off clears every form entry: %s',
+	async (file) => {
+		const dex = await openDex(file);
+		const state = /^(Seen|Displayed): /;
+		for (const label of dex.labels(6).filter((label) => state.test(label)))
+			await dex.flag(6, label, true);
+		await dex.edit({ kind: 'caught', species: 6, caught: true });
+		expect(dex.on(6).filter((label) => label.includes('(Mega X)'))).not.toEqual([]);
+		const count = file.includes('ultra') ? 807 : 802;
+		const others = () =>
+			Array.from({ length: count }, (_, i) => (i === 5 ? '' : dex.on(i + 1).join()));
+		const before = others();
+		await dex.edit({ kind: 'seen', species: 6, seen: false });
+		expect([dex.on(6).filter((label) => state.test(label)), dex.caught(6)]).toEqual([[], false]);
+		expect(others()).toEqual(before);
+	},
+	60_000
+);
+
 // Let's Go is not a main-series Generation 7 save: Kanto plus Meltan and Melmetal, and size records.
 for (const file of [
 	'pkmds-blazor/pokemon-lets-go-pikachu.bin',
