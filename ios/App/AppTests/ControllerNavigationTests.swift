@@ -5,6 +5,8 @@ import XCTest
 
 @MainActor
 final class ControllerNavigationTests: XCTestCase {
+    // A cold CI simulator can freeze WebKit for about 15 s each time its GPU process hangs.
+    private let coldStartTimeout: TimeInterval = 120
     private var controller: GCController!
 
     override func setUp() async throws {
@@ -27,11 +29,9 @@ final class ControllerNavigationTests: XCTestCase {
 
     func testControllerNavigatesAndHighlightsSlotActions() async throws {
         let webView = try await controllerSurface()
-        controller.extendedGamepad?.dpad.setValueForXAxis(1, yAxis: 0)
-        try await waitForJavaScript(controllerFocus("box-0-slot-1"), in: webView)
-        controller.extendedGamepad?.dpad.setValueForXAxis(0, yAxis: 0)
+        tap(controller.extendedGamepad?.dpad, x: 1, y: 0)
         try await waitForJavaScript(
-            "window.__pksxControllerEvents?.includes('ArrowRight:false')",
+            "window.__pksxControllerEvents?.includes('ArrowRight:false') && \(controllerFocus("box-0-slot-1"))",
             in: webView
         )
 
@@ -52,14 +52,9 @@ final class ControllerNavigationTests: XCTestCase {
         )
         controller.extendedGamepad?.buttonA.setValue(0)
 
-        controller.extendedGamepad?.dpad.setValueForXAxis(0, yAxis: -1)
+        tap(controller.extendedGamepad?.dpad, x: 0, y: -1)
         try await waitForJavaScript(
-            "document.activeElement?.id === 'slot-action-0' && document.activeElement?.textContent?.trim() === 'Close' && document.activeElement.classList.contains('controller-focused') && getComputedStyle(document.activeElement).outlineStyle === 'solid'",
-            in: webView
-        )
-        controller.extendedGamepad?.dpad.setValueForXAxis(0, yAxis: 0)
-        try await waitForJavaScript(
-            "window.__pksxControllerEvents?.includes('ArrowDown:false')",
+            "window.__pksxControllerEvents?.includes('ArrowDown:false') && document.activeElement?.id === 'slot-action-0' && document.activeElement?.textContent?.trim() === 'Close' && document.activeElement.classList.contains('controller-focused') && getComputedStyle(document.activeElement).outlineStyle === 'solid'",
             in: webView
         )
 
@@ -80,12 +75,11 @@ final class ControllerNavigationTests: XCTestCase {
         _ = try await webView.evaluateJavaScript("document.querySelector('#box-0-slot-0').focus()")
         try await waitForJavaScript("document.activeElement?.id === 'box-0-slot-0'", in: webView)
 
-        controller.extendedGamepad?.leftThumbstick.setValueForXAxis(1, yAxis: 0)
+        tap(controller.extendedGamepad?.leftThumbstick, x: 1, y: 0)
         try await waitForJavaScript(
-            "window.__pksxControllerEvents?.includes('ArrowRight:true') && \(controllerFocus("box-0-slot-1"))",
+            "window.__pksxControllerEvents?.includes('ArrowRight:false') && \(controllerFocus("box-0-slot-1"))",
             in: webView
         )
-        controller.extendedGamepad?.leftThumbstick.setValueForXAxis(0, yAxis: 0)
 
         controller.extendedGamepad?.buttonX.setValue(1)
         try await waitForJavaScript(
@@ -98,14 +92,9 @@ final class ControllerNavigationTests: XCTestCase {
             let releaseCount = try await webView.evaluateJavaScript(
                 "window.__pksxControllerEvents?.filter(event => event === 'ArrowDown:false').length ?? 0"
             ) as? Int ?? 0
-            controller.extendedGamepad?.dpad.setValueForXAxis(0, yAxis: -1)
+            tap(controller.extendedGamepad?.dpad, x: 0, y: -1)
             try await waitForJavaScript(
-                "document.activeElement?.id === 'box-menu-command-\(index)'",
-                in: webView
-            )
-            controller.extendedGamepad?.dpad.setValueForXAxis(0, yAxis: 0)
-            try await waitForJavaScript(
-                "window.__pksxControllerEvents?.filter(event => event === 'ArrowDown:false').length > \(releaseCount)",
+                "window.__pksxControllerEvents?.filter(event => event === 'ArrowDown:false').length > \(releaseCount) && document.activeElement?.id === 'box-menu-command-\(index)'",
                 in: webView
             )
         }
@@ -360,11 +349,12 @@ final class ControllerNavigationTests: XCTestCase {
     }
 
     private func controllerSurface() async throws -> WKWebView {
+        let start = Date()
         let webView = try appWebView()
         try await waitForJavaScript(
             "document.readyState === 'complete' && document.querySelector('.main-menu-opener') !== null && ((document.querySelector('.boxes-route')?.dataset.initialState === 'ready' && document.querySelector('#box-grid, .virtual-browser .viewport')?.getClientRects().length > 0) || (document.querySelector('[data-destination-root]')?.dataset.destinationRoot !== 'boxes' && document.querySelector('[data-destination-root]')?.dataset.initialState === 'ready'))",
             in: webView,
-            timeout: 60
+            timeout: coldStartTimeout
         )
         let hasBoxes = try await webView.evaluateJavaScript(
             "document.querySelector('.boxes-route') !== null"
@@ -374,8 +364,10 @@ final class ControllerNavigationTests: XCTestCase {
         }
         try await waitForJavaScript(
             "document.querySelector('.boxes-route')?.dataset.initialState === 'ready'",
-            in: webView
+            in: webView,
+            timeout: coldStartTimeout
         )
+        print("Boxes ready after \(Int(Date().timeIntervalSince(start)))s")
         let hasVirtualGrid = try await webView.evaluateJavaScript(
             "document.querySelector('.virtual-browser') !== null"
         ) as? Bool
@@ -402,6 +394,11 @@ final class ControllerNavigationTests: XCTestCase {
         NotificationCenter.default.post(name: .GCControllerDidConnect, object: controller)
         try await waitForJavaScript("window.__pksxControllerConnected === true", in: webView)
         return webView
+    }
+
+    private func tap(_ pad: GCControllerDirectionPad?, x: Float, y: Float) {
+        pad?.setValueForXAxis(x, yAxis: y)
+        pad?.setValueForXAxis(0, yAxis: 0)
     }
 
     private func chooseMainMenu(_ label: String, in webView: WKWebView) async throws {
