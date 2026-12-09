@@ -3,7 +3,12 @@ import path from 'node:path';
 import { gzipSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { format } from 'prettier';
+import sharp from 'sharp';
 
+// Center each icon on a square canvas with a 12% margin and a 64-pixel minimum side.
+const minimumSide = 64;
+const margin = 1.12;
+const transparent = { r: 0, g: 0, b: 0, alpha: 0 };
 const iconBaseUrl = 'https://img.pokemondb.net/sprites/scarlet-violet/icon';
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const homeManifestPath = path.join(repoRoot, 'static/sprites/pokemon/catalog.json');
@@ -25,6 +30,7 @@ type Entry = {
 	form: number;
 	name: string;
 	sourceUrl: string;
+	crop: { left: number; top: number; width: number; height: number };
 	width: number;
 	height: number;
 	byteSize: number;
@@ -90,13 +96,14 @@ async function acquire() {
 					continue;
 				}
 				if (!response.ok) throw new Error(`${sourceUrl} returned ${response.status}.`);
-				const bytes = Buffer.from(await response.arrayBuffer());
+				const { bytes, crop } = await cropToContent(Buffer.from(await response.arrayBuffer()));
 				files.set(key, bytes);
 				report.entries[key] = {
 					speciesId: entry.speciesId,
 					form: entry.form,
 					name: entry.name,
 					sourceUrl,
+					crop,
 					...describe(bytes, sourceUrl)
 				};
 			}
@@ -112,6 +119,44 @@ async function acquire() {
 	report.totals = totals(report, [...files.values()]);
 	await writeOutputs(report);
 	printSummary(report);
+}
+
+// Each source icon sits on a 120 by 112 canvas with empty space; keep only its content.
+async function cropToContent(source: Buffer) {
+	const { data, info } = await sharp(source)
+		.ensureAlpha()
+		.raw()
+		.toBuffer({ resolveWithObject: true });
+	let [left, top, right, bottom] = [info.width, info.height, -1, -1];
+	for (let y = 0; y < info.height; y++)
+		for (let x = 0; x < info.width; x++)
+			if (data[(y * info.width + x) * 4 + 3] > 16) {
+				left = Math.min(left, x);
+				top = Math.min(top, y);
+				right = Math.max(right, x);
+				bottom = Math.max(bottom, y);
+			}
+	if (right < 0) throw new Error('Icon has no visible pixels.');
+	const crop = { left, top, width: right - left + 1, height: bottom - top + 1 };
+	const bytes = await sharp(source)
+		.extract(crop)
+		.extend(squarePadding(crop))
+		.png({ compressionLevel: 9, adaptiveFiltering: true })
+		.toBuffer();
+	return { bytes, crop };
+}
+
+function squarePadding({ width, height }: { width: number; height: number }) {
+	const side = Math.max(minimumSide, Math.ceil(Math.max(width, height) * margin));
+	const left = Math.floor((side - width) / 2);
+	const top = Math.floor((side - height) / 2);
+	return {
+		left,
+		right: side - width - left,
+		top,
+		bottom: side - height - top,
+		background: transparent
+	};
 }
 
 function describe(bytes: Buffer, source: string) {

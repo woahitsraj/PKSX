@@ -59,6 +59,8 @@ The sprite and total rows were measured again for issue 267 (Switch between HOME
 
 The 5% rule, rounded up to 1,000,000 bytes, sets the sprite limits to 110,000,000 raw / 108,000,000 gzip and the total limits to 144,000,000 raw / 118,000,000 gzip. The application, worker, engine, and other limits do not change. Local service-worker installs went from 3,824 to 5,132 cached entries. Install time on loopback was 5.5 to 6.5 seconds on `main` and 2.0 to 9.5 seconds on the branch under shared load, so this measurement found no clear install-time cost.
 
+A follow-up crops each Game icon to its content on a square canvas. The icon set grows from 8,107,557 to 8,164,274 raw bytes and from 8,132,620 to 8,192,890 gzip bytes. Lossless re-encoding was slightly less efficient than the source files. The sprite group measures 104,618,699 raw / 102,834,895 gzip bytes and the total 137,013,643 raw / 112,079,584 gzip bytes, inside the unchanged limits.
+
 ## Navigation work budgets
 
 The existing Emerald import journey now counts outgoing engine requests through the real browser worker, rather than counting only responses intercepted by its hold helper:

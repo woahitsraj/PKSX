@@ -42,6 +42,11 @@ describe('Game icons', () => {
 		expect(game(pokemon({ speciesId: 9999 }))).toBeNull();
 	});
 
+	test('crops every icon onto a square canvas of at least 64 pixels', () => {
+		const entries = Object.values(report.entries);
+		expect(entries.filter(({ width, height }) => width !== height || width < 64)).toEqual([]);
+	});
+
 	test('packages a local file for every icon', () => {
 		const keys = Object.keys(report.entries);
 		expect(getIconSpriteCount()).toBe(keys.length);
