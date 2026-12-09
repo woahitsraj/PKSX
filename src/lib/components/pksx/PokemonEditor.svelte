@@ -1403,6 +1403,7 @@
 			data-pksx-control-category="icon-only"
 			class="icon-close"
 			aria-label="Close Pokemon Editor"
+			disabled={applying}
 			onclick={onClose}
 		>
 			×
@@ -2604,6 +2605,7 @@
 					type="button"
 					data-pksx-control-category="small"
 					class="quiet-action close-editor"
+					disabled={applying}
 					onclick={onClose}
 				>
 					Close

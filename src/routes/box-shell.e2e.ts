@@ -5408,6 +5408,27 @@ test('Pokemon Editor Quick Fix cannot publish a rejected staged Met Data edit', 
 	await expect(slot).toContainText('MEW');
 });
 
+test('Pokemon Editor holds Close while Apply is still writing', async ({ page }) => {
+	await installWorkspaceResponseHold(page);
+	await openEmptySaves(page);
+	await importPlatinumThroughSaves(page);
+	const editor = await stageHpIvEdit(page, page.locator('#box-2-slot-13'));
+	await holdWorkspaceResponses(page, 1, 'applyPokemonEditOperation');
+	await editor.getByRole('button', { name: 'Apply edits' }).click();
+	await waitForHeldWorkspaceResponses(page);
+
+	await pressController(page, 'Escape');
+	await page.locator('.takeover-backdrop').click({ position: { x: 8, y: 8 } });
+	await expect(page.getByRole('heading', { name: 'Discard staged edits?' })).toHaveCount(0);
+	await expect(editor.getByRole('button', { name: 'Close Pokemon Editor' })).toBeDisabled();
+	await expect(editor.locator('#pokemon-editor-close-footer')).toBeDisabled();
+
+	await releaseWorkspaceResponse(page, 'applyPokemonEditOperation');
+	await expect(editor).toContainText('Pokemon edits applied.', { timeout: 15000 });
+	await editor.getByRole('button', { name: 'Close Pokemon Editor' }).click();
+	await expect(editor).toBeHidden();
+});
+
 async function stageHpIvEdit(page: Page, slot: Locator) {
 	await slot.focus();
 	await page.keyboard.press('Enter');
