@@ -12,10 +12,7 @@ import {
 	type SaveFileId,
 	type StoredSaveFile
 } from '$lib/pksx/saves';
-import {
-	ActiveWorkspaceService,
-	LocalStorageWorkspacePersistence
-} from '$lib/pksx/workspace-store';
+import { ActiveWorkspaceService } from '$lib/pksx/workspace-store';
 
 export type SaveCardDetails = {
 	summary: SaveSummary;
@@ -95,14 +92,15 @@ export async function ensurePokemonStorageCatalog() {
 }
 
 export function getActiveWorkspaceService() {
-	workspaceService ??= new ActiveWorkspaceService({
-		storage,
-		engine: getPkhexEngine,
-		persistence:
-			typeof localStorage === 'undefined'
-				? undefined
-				: new LocalStorageWorkspacePersistence('pksx-active-workspace-v1')
-	});
+	if (!workspaceService) {
+		workspaceService = new ActiveWorkspaceService({ storage, engine: getPkhexEngine });
+		// Earlier builds cached the whole Workspace here and could fill the quota.
+		try {
+			globalThis.localStorage?.removeItem('pksx-active-workspace-v1');
+		} catch {
+			// Storage access can be blocked; nothing reads the old key.
+		}
+	}
 	return workspaceService;
 }
 

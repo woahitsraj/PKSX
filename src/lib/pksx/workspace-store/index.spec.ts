@@ -7,7 +7,6 @@ import {
 import type { SavesStorage, StoredSaveFile } from '$lib/pksx/saves';
 import { describe, expect, it, vi } from 'vitest';
 import { ActiveWorkspaceService, WORKSPACE_SCHEMA_VERSION } from './index';
-import type { WorkspaceStoreContent, WorkspaceStorePersistence } from './persistence';
 
 const file: StoredSaveFile = {
 	id: 'save-1',
@@ -43,7 +42,6 @@ describe('ActiveWorkspaceService', () => {
 				index === 0 ? { ...slot, entityBytesBase64: 'engine-owned-secret' } : slot
 			)
 		};
-		const persistence = createPersistence();
 		const service = createService({
 			engine: createMockEngine({
 				loadSaveWorkspace: vi.fn(
@@ -53,8 +51,7 @@ describe('ActiveWorkspaceService', () => {
 						error: null
 					})
 				)
-			}),
-			persistence
+			})
 		});
 		const observed: Array<boolean | null> = [];
 		const unsubscribe = service.subscribe((state) => observed.push(state?.dirty ?? null));
@@ -73,12 +70,8 @@ describe('ActiveWorkspaceService', () => {
 		expect(service.current?.workspace.boxNames.names).toEqual(['Friends']);
 
 		service.set({ ...service.current!, dirty: true });
-		await service.flushed();
 		expect(observed.at(-1)).toBe(true);
-		expect(persistence.save).toHaveBeenCalled();
-		expect(persistence.content?.[1].dirty).toBe(true);
-		expect(JSON.stringify(persistence.content)).toContain('Friends');
-		expect(JSON.stringify(persistence.content)).not.toContain('engine-owned-secret');
+		expect(service.store.getValue('dirty')).toBe(true);
 		unsubscribe();
 	});
 
@@ -152,29 +145,24 @@ describe('ActiveWorkspaceService', () => {
 		expect(await service.exportBytes()).toStrictEqual(new Uint8Array([1, 2, 3, 4]));
 	});
 
-	it('projects read-only Box state without rewriting persistence', async () => {
-		const persistence = createPersistence();
-		const service = createService({ persistence });
+	it('projects read-only Box state without rewriting the store', async () => {
+		const service = createService();
 		const state = await service.hydrate(file.id);
 		if (!state) throw new Error('Expected the mock Workspace to load.');
-		await service.flushed();
-		persistence.save.mockClear();
+		const slots = service.store.getRowIds('slots');
 		const projected = { ...state, workspace: { ...state.workspace, boxSlots: [] } };
 
 		service.project(projected);
 
 		expect(service.current).toBe(projected);
-		expect(persistence.save).not.toHaveBeenCalled();
+		expect(service.store.getRowIds('slots')).toEqual(slots);
 	});
 });
 
-function createService(
-	options: { engine?: EngineApi; persistence?: WorkspaceStorePersistence } = {}
-) {
+function createService(options: { engine?: EngineApi } = {}) {
 	return new ActiveWorkspaceService({
 		storage: createStorage(),
-		engine: options.engine ?? createMockEngine(),
-		persistence: options.persistence
+		engine: options.engine ?? createMockEngine()
 	});
 }
 
@@ -184,15 +172,4 @@ function createStorage(): SavesStorage {
 		getSaveBytes: vi.fn(async () => new Uint8Array([1, 2, 3, 4])),
 		getWorkspace: vi.fn(async () => null)
 	} as unknown as SavesStorage;
-}
-
-function createPersistence() {
-	const persistence = {
-		content: null as WorkspaceStoreContent | null,
-		load: vi.fn(async () => null),
-		save: vi.fn(async (content: WorkspaceStoreContent) => {
-			persistence.content = content;
-		})
-	} satisfies WorkspaceStorePersistence & { content: WorkspaceStoreContent | null };
-	return persistence;
 }

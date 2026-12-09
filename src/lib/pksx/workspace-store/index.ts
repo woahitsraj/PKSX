@@ -6,7 +6,6 @@ import {
 } from '$lib/pksx/backup-workflow';
 import { bytesEqual, type SavesStorage, type SaveFileId } from '$lib/pksx/saves';
 import { createStore, type Store } from 'tinybase';
-import type { WorkspaceStorePersistence } from './persistence';
 import {
 	WORKSPACE_PARSER_VERSION,
 	WORKSPACE_SCHEMA_VERSION,
@@ -21,7 +20,6 @@ type WorkspaceArtifactContext = {
 export type ActiveWorkspaceServiceOptions = {
 	storage: SavesStorage;
 	engine: EngineApi | (() => EngineApi);
-	persistence?: WorkspaceStorePersistence;
 };
 
 export class ActiveWorkspaceService {
@@ -29,7 +27,6 @@ export class ActiveWorkspaceService {
 	private artifact: WorkspaceArtifactContext | null = null;
 	private currentState: WorkspaceState | null = null;
 	private readonly listeners = new Set<(state: WorkspaceState | null) => void>();
-	private persistQueue = Promise.resolve();
 
 	constructor(private readonly options: ActiveWorkspaceServiceOptions) {
 		this.store = createStore()
@@ -38,8 +35,6 @@ export class ActiveWorkspaceService {
 	}
 
 	async start() {
-		const content = await this.options.persistence?.load();
-		if (content) this.store.setContent(content);
 		this.store.setValues({
 			schemaVersion: WORKSPACE_SCHEMA_VERSION,
 			parserVersion: WORKSPACE_PARSER_VERSION
@@ -98,7 +93,6 @@ export class ActiveWorkspaceService {
 			this.store.transaction(() => {
 				this.store.delTables().setValues({ activeSaveFileId: '', dirty: false });
 			});
-			this.queuePersist();
 			this.publish();
 			return;
 		}
@@ -147,7 +141,6 @@ export class ActiveWorkspaceService {
 			this.store.setValues({ activeSaveFileId: saveFileId, dirty: state.dirty });
 		});
 		this.currentState = { ...state, bytes: this.artifact.bytes };
-		this.queuePersist();
 		this.publish();
 	}
 
@@ -172,18 +165,8 @@ export class ActiveWorkspaceService {
 		return base64ToBytes(result.value.bytesBase64, result.value.byteLength);
 	}
 
-	async flushed() {
-		await this.persistQueue;
-	}
-
 	private publish() {
 		for (const listener of this.listeners) listener(this.currentState);
-	}
-
-	private queuePersist() {
-		if (!this.options.persistence) return;
-		const content = this.store.getContent();
-		this.persistQueue = this.persistQueue.then(() => this.options.persistence!.save(content));
 	}
 
 	private get engine() {
@@ -191,7 +174,6 @@ export class ActiveWorkspaceService {
 	}
 }
 
-export { LocalStorageWorkspacePersistence } from './persistence';
 export {
 	WORKSPACE_PARSER_VERSION,
 	WORKSPACE_SCHEMA_VERSION,

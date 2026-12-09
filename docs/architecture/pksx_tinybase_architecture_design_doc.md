@@ -70,7 +70,7 @@ The first integration slice uses a versioned TinyBase store behind `ActiveWorksp
 - `workspaces`, `boxes`, `slots`, and `validation` hold active parsed projections and stable Save File artifact references.
 - TinyBase values hold the schema/parser versions, active Save File ID, Dirty Workspace state, and editor/validation state.
 - Save File bytes and Pokemon Entity bytes stay outside TinyBase and remain owned by Saves and the PKHeX Engine.
-- Workspace projection persistence is injected separately from `SavesStorage`, so platform storage changes do not affect UI or engine contracts.
+- The Workspace store is in memory only. Saves storage (IndexedDB on the web) holds the durable Workspace, so the store is not written to `localStorage`.
 - Svelte consumers subscribe to the service and use `WorkspaceState`; they do not mutate TinyBase tables directly.
 
 ### Keep RxDB as a later possibility
