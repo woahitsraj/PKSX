@@ -72,9 +72,10 @@ for (const mode of ['Copy', 'Move']) {
 		} else await page.keyboard.press('Enter');
 		await expect(dialog).toHaveCount(0, { timeout: 60_000 });
 		await expect(actions).toHaveCount(0);
-		expect(await page.evaluate(() => document.activeElement?.closest('[role="grid"]')?.id)).toBe(
-			'box-grid'
-		);
+		// Focus returns after the dialog closes, so wait for it rather than reading it once.
+		await expect
+			.poll(() => page.evaluate(() => document.activeElement?.closest('[role="grid"]')?.id))
+			.toBe('box-grid');
 		await expect(page.locator('#box-0-slot-1')).toBeFocused();
 		await page.keyboard.press('ArrowRight');
 		await expect(page.locator('#box-grid')).toHaveAttribute(

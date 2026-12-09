@@ -1388,22 +1388,26 @@ test('focus and rapid Box switching stay within engine work budgets', async ({
 	);
 });
 
-test('holding Next Box shows each Save File Box while the key repeats', async ({ page }) => {
-	await openEmptySaves(page);
-	await importEmeraldThroughSaves(page);
+// Holds Next Box like a key repeat and returns the distinct Box titles the pane showed.
+async function holdNextBox(page: Page) {
 	await page.locator('#box-grid').focus();
+	// Record every rendered title; sampling once per frame missed titles on busy runners.
 	await page.evaluate(() => {
 		const titles: string[] = [];
 		(window as typeof window & { __boxTitles?: string[] }).__boxTitles = titles;
 		const record = () => {
 			const title = document.querySelector('.box-pane.active-pane h2')?.textContent?.trim() ?? '';
 			if (title !== titles.at(-1)) titles.push(title);
-			requestAnimationFrame(record);
 		};
 		record();
+		new MutationObserver(record).observe(document.body, {
+			subtree: true,
+			childList: true,
+			characterData: true
+		});
 	});
 
-	// The queue loads only the latest Box, so slow runners skip some; real repeats come about every 33 ms.
+	// The queue loads only the latest Box, so slow loads skip some; real repeats come about every 33 ms.
 	const readTitles = async () => {
 		const shown = await page.evaluate(
 			() => (window as typeof window & { __boxTitles?: string[] }).__boxTitles ?? []
@@ -1417,7 +1421,46 @@ test('holding Next Box shows each Save File Box while the key repeats', async ({
 		titles = await readTitles();
 	}
 	await page.keyboard.up(']');
+	return titles;
+}
 
+test('holding Next Box shows each Save File Box while the key repeats', async ({ page }) => {
+	await openEmptySaves(page);
+	await importEmeraldThroughSaves(page);
+	const titles = await holdNextBox(page);
+	expect(titles.length, `titles shown while held: ${titles.join(', ')}`).toBeGreaterThanOrEqual(5);
+});
+
+test('holding Next Box keeps showing Boxes when each Box loads slower than a key repeat', async ({
+	page
+}) => {
+	// A slow device: every Box load finishes after the next repeat has already been pressed.
+	await page.addInitScript(() => {
+		const NativeWorker = window.Worker;
+		window.Worker = class extends NativeWorker {
+			addEventListener(
+				type: string,
+				listener: EventListenerOrEventListenerObject,
+				options?: boolean | AddEventListenerOptions
+			) {
+				if (type !== 'message' || typeof listener !== 'function')
+					return super.addEventListener(type, listener, options);
+				return super.addEventListener(
+					type,
+					(event: Event) => {
+						const data = (event as MessageEvent).data as { type?: string; method?: string };
+						if (data?.type === 'response' && data.method === 'listBoxSlots')
+							setTimeout(() => listener(event), 120);
+						else listener(event);
+					},
+					options
+				);
+			}
+		} as typeof Worker;
+	});
+	await openEmptySaves(page);
+	await importEmeraldThroughSaves(page);
+	const titles = await holdNextBox(page);
 	expect(titles.length, `titles shown while held: ${titles.join(', ')}`).toBeGreaterThanOrEqual(5);
 });
 
@@ -6153,6 +6196,8 @@ test('dragging the bottom Menu handle snaps back on a short drag and dismisses o
 	await expect(dialog).toBeVisible();
 	const handle = dialog.locator('.edge-menu-handle');
 	const drag = async (distance: number) => {
+		// The menu grows when Pokemon actions finish loading, which moves the 20px handle.
+		await expect(dialog.locator('[aria-busy="true"]')).toHaveCount(0);
 		await settleMotion(page);
 		const box = (await handle.boundingBox())!;
 		const x = box.x + box.width / 2;

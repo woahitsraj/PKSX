@@ -540,6 +540,7 @@
 	let installingActiveBoxProjection = false;
 	let destroyed = false;
 	const paneWorkspaceRequests: Record<string, number> = {};
+	const paneShownRequests: Record<string, number> = {};
 	const paneBoxLoadQueues: Record<string, PaneBoxLoadQueue> = {};
 	const boxSlotLoads = new WeakMap<
 		Uint8Array,
@@ -7654,6 +7655,7 @@
 				!current ||
 				!bytesEqual(current.bytes, target.state.bytes)
 			) {
+				showPassedPaneBox(target, pane, current, boxSlots);
 				return;
 			}
 
@@ -7677,6 +7679,32 @@
 		} finally {
 			finishPaneWorkspaceRequest(target.paneId, target.request);
 		}
+	}
+
+	// A held key can outrun slow Box loads. Show each finished load that is newer than the shown
+	// Box so the pane keeps moving; the target Box and the latest-only queue do not change.
+	function showPassedPaneBox(
+		target: PendingPaneBoxLoad,
+		pane: BoxPaneState | undefined,
+		current: WorkspaceState | null,
+		boxSlots: BoxSlotSummary[]
+	) {
+		if (
+			pane?.id !== activePaneId ||
+			pane.source.type !== 'save-file' ||
+			pane.source.id !== target.sourceId ||
+			navigation.locationFocus.zone !== 'box' ||
+			!current ||
+			!bytesEqual(current.bytes, target.state.bytes) ||
+			target.request <= (paneShownRequests[pane.id] ?? 0)
+		) {
+			return;
+		}
+		paneShownRequests[pane.id] = target.request;
+		const state = { ...current, workspace: { ...current.workspace, boxSlots } };
+		savePaneWorkspaces = { ...savePaneWorkspaces, [pane.id]: { state, loadedBox: target.box } };
+		cacheBoxSlots(state, target.box);
+		workbenchPanes = setPaneActiveBox(workbenchPanes, pane.id, target.box);
 	}
 
 	function loadCachedBoxSlots(state: WorkspaceState, box: number) {
@@ -7788,6 +7816,7 @@
 			return false;
 		}
 
+		paneShownRequests[paneId] = request;
 		const boxCount = Math.max(1, state.workspace.summary.boxCount);
 		const activeBox = Math.min(box, boxCount - 1);
 		const previousBox = savePaneWorkspaces[paneId]?.loadedBox;
