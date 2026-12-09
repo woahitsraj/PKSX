@@ -134,7 +134,11 @@ The set covers all 1,307 HOME identities: 1,025 species and 282 forms, including
 
 ### Packaging
 
-Icons are in `static/sprites/pokemon/icons/<species>-form-<form>.png`. The set has 1,307 files, 8,107,557 raw bytes, and 8,132,620 gzip bytes (sum of each file). Each icon is a 120 by 112 PNG with anti-aliased edges, so it uses normal smooth scaling, not `image-rendering: pixelated`. Every consumer keeps its fixed image box and `object-fit: contain`, so Slot dimensions do not change. The runtime list `src/lib/pksx/sprite-catalog/icon-catalog.generated.json` stores base species as `first~last` ranges and forms as `species-form` tokens. The SvelteKit service worker precaches the icons with the other static sprites.
+Icons are in `static/sprites/pokemon/icons/<species>-form-<form>.png`. The set has 1,307 files, 8,164,274 raw bytes, and 8,192,890 gzip bytes (sum of each file).
+
+Each PokemonDB icon sits low on a 120 by 112 canvas with empty space, so it looked smaller and lower than HOME art. The download script crops each icon to the bounding box of pixels with alpha above 16. It then centers the result on a square canvas whose side is the larger of 64 pixels and the longest content side plus 12%. The margin matches the space around HOME art. The 64-pixel minimum keeps small Pokemon, such as Joltik and Aron, smaller than large ones and limits how much they are enlarged in the 180-pixel Detail Rail. The report records each source crop box. The saved icons are 64 to 125 pixels square, and 501 use the minimum.
+
+The icons have anti-aliased edges, so they use normal smooth scaling, not `image-rendering: pixelated`. Every consumer keeps its fixed image box and `object-fit: contain`, so Slot dimensions do not change. The runtime list `src/lib/pksx/sprite-catalog/icon-catalog.generated.json` stores base species as `first~last` ranges and forms as `species-form` tokens. The SvelteKit service worker precaches the icons with the other static sprites.
 
 ## Open Questions
 

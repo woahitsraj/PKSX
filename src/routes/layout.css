@@ -429,3 +429,8 @@ html[data-pksx-route-direction='backward']::view-transition-new(pksx-route) {
 	min-height: 100dvh;
 	overflow: hidden;
 }
+
+/* Game icons are anti-aliased art, so they scale smoothly where Pokemon images are pixelated. */
+img[src*='/sprites/pokemon/icons/'] {
+	image-rendering: auto !important;
+}
