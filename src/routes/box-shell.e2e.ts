@@ -1388,80 +1388,41 @@ test('focus and rapid Box switching stay within engine work budgets', async ({
 	);
 });
 
-// Holds Next Box like a key repeat and returns the distinct Box titles the pane showed.
-async function holdNextBox(page: Page) {
-	await page.locator('#box-grid').focus();
-	// Record every rendered title; sampling once per frame missed titles on busy runners.
-	await page.evaluate(() => {
-		const titles: string[] = [];
-		(window as typeof window & { __boxTitles?: string[] }).__boxTitles = titles;
-		const record = () => {
-			const title = document.querySelector('.box-pane.active-pane h2')?.textContent?.trim() ?? '';
-			if (title !== titles.at(-1)) titles.push(title);
-		};
-		record();
-		new MutationObserver(record).observe(document.body, {
-			subtree: true,
-			childList: true,
-			characterData: true
-		});
-	});
-
-	// The queue loads only the latest Box, so slow loads skip some; real repeats come about every 33 ms.
-	const readTitles = async () => {
-		const shown = await page.evaluate(
-			() => (window as typeof window & { __boxTitles?: string[] }).__boxTitles ?? []
-		);
-		return [...new Set(shown.filter((title) => /^BOX\d+$/.test(title)))];
-	};
-	let titles: string[] = [];
-	for (let press = 0; press < 30 && titles.length < 5; press += 1) {
-		await page.keyboard.down(']');
-		await page.waitForTimeout(33);
-		titles = await readTitles();
-	}
-	await page.keyboard.up(']');
-	return titles;
-}
-
 test('holding Next Box shows each Save File Box while the key repeats', async ({ page }) => {
+	await installWorkspaceResponseHold(page);
 	await openEmptySaves(page);
 	await importEmeraldThroughSaves(page);
-	const titles = await holdNextBox(page);
-	expect(titles.length, `titles shown while held: ${titles.join(', ')}`).toBeGreaterThanOrEqual(5);
-});
+	// Let the Box 2 prefetch go, then hold every later Box load so repeats outrun them on any machine.
+	await expect
+		.poll(() =>
+			page.evaluate(() =>
+				(
+					window as typeof window & { __pksxEngineRequests?: string[] }
+				).__pksxEngineRequests?.includes('listBoxSlots')
+			)
+		)
+		.toBe(true);
+	await holdWorkspaceResponses(page, -1, 'listBoxSlots');
+	await page.locator('#box-grid').focus();
+	const title = page.locator('.box-pane.active-pane h2');
+	const repeat = async (presses: number) => {
+		for (let press = 0; press < presses; press += 1) await page.keyboard.down(']');
+	};
+	await repeat(1);
+	await expect(title).toHaveText('BOX2');
 
-test('holding Next Box keeps showing Boxes when each Box loads slower than a key repeat', async ({
-	page
-}) => {
-	// A slow device: every Box load finishes after the next repeat has already been pressed.
-	await page.addInitScript(() => {
-		const NativeWorker = window.Worker;
-		window.Worker = class extends NativeWorker {
-			addEventListener(
-				type: string,
-				listener: EventListenerOrEventListenerObject,
-				options?: boolean | AddEventListenerOptions
-			) {
-				if (type !== 'message' || typeof listener !== 'function')
-					return super.addEventListener(type, listener, options);
-				return super.addEventListener(
-					type,
-					(event: Event) => {
-						const data = (event as MessageEvent).data as { type?: string; method?: string };
-						if (data?.type === 'response' && data.method === 'listBoxSlots')
-							setTimeout(() => listener(event), 120);
-						else listener(event);
-					},
-					options
-				);
-			}
-		} as typeof Worker;
-	});
-	await openEmptySaves(page);
-	await importEmeraldThroughSaves(page);
-	const titles = await holdNextBox(page);
-	expect(titles.length, `titles shown while held: ${titles.join(', ')}`).toBeGreaterThanOrEqual(5);
+	// Each load that finishes while the key repeats shows its Box, though the target has moved on.
+	await repeat(3);
+	await waitForHeldWorkspaceResponses(page, 1);
+	await releaseWorkspaceResponse(page, 'listBoxSlots');
+	await expect(title).toHaveText('BOX3');
+	await repeat(2);
+	await waitForHeldWorkspaceResponses(page, 2);
+	await releaseWorkspaceResponse(page, 'listBoxSlots');
+	await expect(title).toHaveText('BOX5');
+	await releaseWorkspaceResponses(page);
+	await expect(title).toHaveText('BOX7');
+	await page.keyboard.up(']');
 });
 
 test('direct Box Picker jumps across every Save File Box and restores focus', async ({ page }) => {
